@@ -225,6 +225,7 @@ class _MarqueurVille extends StatelessWidget {
       selected: choisie,
       label: '${ville.nom}, ${ville.radios.map((r) => r.name).join(', ')}',
       excludeSemantics: true,
+      onTap: onTap,
       child: Column(
         children: [
           // Espace pour que le centre du point tombe pile sur la ville.

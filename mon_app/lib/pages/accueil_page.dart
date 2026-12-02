@@ -324,7 +324,11 @@ class _AccueilPageState extends State<AccueilPage> {
               if (_messagePosition != null)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(_messagePosition!, style: textes.bodyMedium!.copyWith(color: scheme.onSurfaceVariant)),
+                  // liveRegion : le message est lu dès qu'il apparaît.
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(_messagePosition!, style: textes.bodyMedium!.copyWith(color: scheme.onSurfaceVariant)),
+                  ),
                 ),
               if (_reglagesLocalisation != null)
                 Align(

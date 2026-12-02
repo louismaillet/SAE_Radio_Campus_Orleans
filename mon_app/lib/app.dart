@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'models/campus_radio.dart';
 import 'pages/home_page.dart';
@@ -55,6 +56,10 @@ class _RadioCampusAppState extends State<RadioCampusApp> {
           valueListenable: _theme,
           builder: (context, mode, _) => MaterialApp(
             title: 'Radio Campus France',
+            // Français : textes Material traduits (infobulles, libellés lus par TalkBack).
+            locale: const Locale('fr', 'FR'),
+            supportedLocales: const [Locale('fr', 'FR')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             debugShowCheckedModeBanner: false,
             navigatorKey: _navigatorKey,
             // Pour afficher les notifications reçues quand l'app est ouverte.

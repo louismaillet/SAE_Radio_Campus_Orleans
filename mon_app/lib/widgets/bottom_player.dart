@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import 'glass.dart';
 import 'images.dart';
 import 'live.dart';
+import 'pressable.dart';
 
 // Mini-lecteur en bas de l'écran, au-dessus de toutes les pages
 // (il est placé dans MaterialApp.builder, voir app.dart).
@@ -33,20 +34,32 @@ class BottomPlayer extends StatelessWidget {
     );
   }
 
-  void _ouvrirPleinEcran() {
+  // Le mini-lecteur reste visible sous la feuille : un nouvel appui la referme
+  // au lieu d'en empiler une deuxième.
+  Future<void> _ouvrirPleinEcran() async {
     final contexte = navigatorKey.currentContext;
     if (contexte == null) {
       return;
     }
-    showModalBottomSheet<void>(
+    if (_pleinEcranOuvert) {
+      navigatorKey.currentState!.pop();
+      return;
+    }
+    _pleinEcranOuvert = true;
+    await showModalBottomSheet<void>(
       context: contexte,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (context) => const FullPlayer(),
     );
+    // Fermée (appui, glissement, Échap ou bouton "Fermer le lecteur").
+    _pleinEcranOuvert = false;
   }
 }
+
+// Vrai tant que le lecteur plein écran est affiché.
+bool _pleinEcranOuvert = false;
 
 // Thème du lecteur : les couleurs de la radio en cours d'écoute.
 ThemeData _themeLecteur(BuildContext context, PlayerTrack track) {
@@ -74,8 +87,12 @@ class _MiniLecteur extends StatelessWidget {
             key: ValueKey(track.url),
             direction: DismissDirection.horizontal,
             onDismissed: (_) => player.close(),
-            child: GestureDetector(
+            // Pressable : annoncé au lecteur d'écran.
+            child: Pressable(
               onTap: onOpen,
+              label: 'Ouvrir le lecteur',
+              enfonce: false,
+              builder: (context, _) => GestureDetector(
               // Glisser vers le haut ouvre aussi le plein écran.
               onVerticalDragEnd: (details) {
                 if ((details.primaryVelocity ?? 0) < -200) {
@@ -107,6 +124,7 @@ class _MiniLecteur extends StatelessWidget {
                     if (!track.isLive) _ProgressionFine(player: player),
                   ],
                 ),
+              ),
               ),
             ),
           ),
@@ -278,11 +296,15 @@ class _Titres extends StatelessWidget {
               const SizedBox(width: 6),
             ],
             Expanded(
-              child: Text(
+              // liveRegion : une erreur de lecture est annoncée dès qu'elle apparaît.
+              child: Semantics(
+                liveRegion: error != null,
+                child: Text(
                 error ?? track.subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: textes.bodySmall!.copyWith(color: error != null ? scheme.error : scheme.onSurfaceVariant),
+                ),
               ),
             ),
           ],
@@ -315,8 +337,9 @@ class _BoutonLecture extends StatelessWidget {
       );
     }
     return Semantics(
+      container: true,
       button: true,
-      label: enLecture ? 'Pause' : 'Lecture',
+      label: _libelleLecture(enLecture, player.track!.isLive, player.isLoading),
       child: Material(
         color: scheme.primary,
         shape: const CircleBorder(),
@@ -335,6 +358,17 @@ class _BoutonLecture extends StatelessWidget {
   }
 }
 
+// Libellé lu par le lecteur d'écran pour les boutons lecture (mini-lecteur et plein écran).
+String _libelleLecture(bool enLecture, bool direct, bool chargement) {
+  if (chargement) {
+    return 'Chargement';
+  }
+  if (!enLecture) {
+    return 'Lecture';
+  }
+  return direct ? 'Arrêter' : 'Pause';
+}
+
 class _IconeAction extends StatelessWidget {
   const _IconeAction({required this.icon, required this.label, required this.onTap});
 
@@ -344,11 +378,8 @@ class _IconeAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: IconButton(iconSize: 32, onPressed: onTap, icon: Icon(icon)),
-    );
+    // Le libellé est porté par l'icône : un seul bouton annoncé, pas deux.
+    return IconButton(iconSize: 32, onPressed: onTap, icon: Icon(icon, semanticLabel: label));
   }
 }
 
@@ -403,6 +434,9 @@ class _Timeline extends StatelessWidget {
                 value: max == 0 ? 0 : valeur,
                 max: max == 0 ? 1 : max,
                 onChanged: max == 0 ? null : (v) => player.seek(Duration(milliseconds: v.round())),
+                // Lu "Position 01:23 sur 45:00" au lieu d'un pourcentage.
+                semanticFormatterCallback: (v) =>
+                    'Position ${_format(Duration(milliseconds: v.round()))} sur ${_format(duree)}',
               ),
             ),
             Padding(

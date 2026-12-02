@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_html/flutter_html.dart';
 
 import '../models/campus_radio.dart';
 import '../player/player_controller.dart';
@@ -30,7 +31,8 @@ class SectionHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: textes.titleLarge),
+                // Titre de section : navigable par titres avec TalkBack.
+                Semantics(headingLevel: 2, child: Text(title, style: textes.titleLarge)),
                 if (subtitle != null) ...[
                   const SizedBox(height: AppSpacing.xs),
                   Text(subtitle!, style: textes.bodyMedium!.copyWith(color: scheme.onSurfaceVariant)),
@@ -71,9 +73,15 @@ class PlayFab extends StatelessWidget {
       );
     }
 
+    // Le titre dans le libellé : dans une liste, chaque bouton est distinct au lecteur d'écran.
+    String action = 'Écouter';
+    if (enLecture) {
+      action = track.isLive ? 'Arrêter' : 'Mettre en pause';
+    }
     return Semantics(
+      container: true,
       button: true,
-      label: enLecture ? 'Pause' : 'Écouter',
+      label: '$action ${track.title}',
       child: Material(
         color: scheme.primary,
         shape: const CircleBorder(),
@@ -267,15 +275,64 @@ class RadioCard extends StatelessWidget {
 }
 
 // Actualité du réseau : vignette + titre + extrait.
-class NewsCard extends StatelessWidget {
+class NewsCard extends StatefulWidget {
   const NewsCard({required this.news, super.key});
 
   final RadioContent news;
 
   @override
+  State<NewsCard> createState() => _NewsCardState();
+}
+
+class _NewsCardState extends State<NewsCard> {
+  bool _deplie = false;
+  Future<RadioContent>? _article; // chargé au premier "Voir plus"
+
+  void _basculer() {
+    setState(() {
+      _deplie = !_deplie;
+      if (_deplie && _article == null) {
+        final slug = widget.news.slug;
+        if (widget.news.contenu != null || slug == null) {
+          _article = Future.value(widget.news);
+        } else {
+          _article = RadioRepository.getArticle(slug);
+        }
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final news = widget.news;
     final textes = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final styleTexte = textes.bodySmall!.copyWith(color: scheme.onSurfaceVariant);
+    Widget description = Text(news.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: styleTexte);
+    if (_deplie) {
+      description = FutureBuilder<RadioContent>(
+        future: _article,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Text(news.description, style: styleTexte);
+          }
+          if (!snapshot.hasData) {
+            return const LinearProgressIndicator();
+          }
+          final contenu = snapshot.data!.contenu;
+          if (contenu == null) {
+            return Text(news.description, style: styleTexte);
+          }
+          return Html(
+            data: contenu,
+            style: {
+              'body': Style(margin: Margins.zero, color: scheme.onSurfaceVariant, fontSize: FontSize(textes.bodySmall!.fontSize ?? 12)),
+              'a': Style(color: scheme.primary),
+            },
+          );
+        },
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -306,11 +363,10 @@ class NewsCard extends StatelessWidget {
                   style: textes.titleSmall!.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  news.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textes.bodySmall!.copyWith(color: scheme.onSurfaceVariant),
+                description,
+                TextButton(
+                  onPressed: _basculer,
+                  child: Text(_deplie ? 'Voir moins' : 'Voir plus'),
                 ),
               ],
             ),

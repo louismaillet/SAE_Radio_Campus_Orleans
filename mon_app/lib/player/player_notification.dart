@@ -62,6 +62,10 @@ class PlayerNotification extends BaseAudioHandler {
   @override
   Future<void> stop() => _player.close();
 
+  // App balayée des applis récentes : on coupe le son, la notification disparaît avec.
+  @override
+  Future<void> onTaskRemoved() => stop();
+
   @override
   Future<void> seek(Duration position) => _player.seek(position);
 

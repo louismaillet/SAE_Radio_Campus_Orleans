@@ -77,7 +77,10 @@ class _NotificationFormState extends State<NotificationForm> {
       if (details is Map && details['erreur'] != null) {
         raison = details['erreur'] as String;
       }
-      _message('Envoi refusé : $raison');
+      if (mounted) _message('Envoi refusé : $raison');
+    } catch (_) {
+      // Sans ça, une coupure réseau laissait le bouton "Envoyer" grisé pour toujours.
+      if (mounted) _message('Envoi impossible, vérifie ta connexion internet.');
     }
     if (mounted) {
       setState(() {

@@ -144,6 +144,7 @@ class RadioContent {
     this.showTitle,
     this.slug,
     this.tags = const [],
+    this.contenu,
   });
 
   final RadioContentType type;
@@ -156,6 +157,7 @@ class RadioContent {
   final String? showTitle;
   final String? slug; // slug de l'épisode ou de l'article
   final List<String> tags; // slugs des tags (articles détaillés seulement)
+  final String? contenu; // texte complet en HTML (articles détaillés seulement)
 
   factory RadioContent.fromPodcastJson(Map<String, dynamic> json) {
     final emission = json['radioshow'];
@@ -184,6 +186,7 @@ class RadioContent {
       imageUrl: _imageUrl(json['imageUrl']),
       slug: json['slug'] as String?,
       tags: _slugsTags(json['tags']),
+      contenu: json['content'] as String?,
     );
   }
 }
@@ -349,6 +352,11 @@ class RadioRepository {
       news.add(RadioContent.fromNewsJson(item as Map<String, dynamic>));
     }
     return news;
+  }
+
+  // Détail d'un article : la liste ne donne qu'un extrait, le détail donne le texte complet.
+  static Future<RadioContent> getArticle(String slug) async {
+    return RadioContent.fromNewsJson(await _get('/articles/$slug'));
   }
 
   // Les 30 derniers articles avec leurs tags. La liste de l'API ne donne pas les tags

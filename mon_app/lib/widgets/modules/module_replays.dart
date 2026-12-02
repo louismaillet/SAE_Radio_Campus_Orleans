@@ -113,6 +113,7 @@ class _BandeEmissions extends StatelessWidget {
             width: 150,
             child: Pressable(
               onTap: () => onChanged(active ? null : show.slug),
+              selected: active,
               builder: (context, pressed) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

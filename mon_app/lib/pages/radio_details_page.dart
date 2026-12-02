@@ -216,7 +216,11 @@ class _EnTete extends StatelessWidget {
           style: textes.labelMedium!.copyWith(color: scheme.primary, letterSpacing: 1.4, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(radio.name, textAlign: TextAlign.center, style: textes.headlineMedium!.copyWith(height: 1.1)),
+        // Titre principal : navigable par titres avec TalkBack.
+        Semantics(
+          headingLevel: 1,
+          child: Text(radio.name, textAlign: TextAlign.center, style: textes.headlineMedium!.copyWith(height: 1.1)),
+        ),
         if (slogan != null && slogan.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -469,7 +473,7 @@ class _DescriptionState extends State<_Description> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('À propos', style: Theme.of(context).textTheme.titleMedium),
+          Semantics(headingLevel: 2, child: Text('À propos', style: Theme.of(context).textTheme.titleMedium)),
           const SizedBox(height: AppSpacing.sm),
           AnimatedSize(
             duration: const Duration(milliseconds: 300),
@@ -545,7 +549,7 @@ class _CarteInfos extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Infos', style: textes.titleMedium),
+          Semantics(headingLevel: 2, child: Text('Infos', style: textes.titleMedium)),
           const SizedBox(height: AppSpacing.xs),
           if (radio.city != null) ligne(Icons.location_city_rounded, 'Ville', radio.city!),
           if (details.address != null) ligne(Icons.place_outlined, 'Adresse', details.address!),

@@ -117,7 +117,7 @@ class _LoginPageState extends State<LoginPage> {
                           labelText: 'Mot de passe',
                           prefixIcon: const Icon(Icons.lock_outline_rounded),
                           suffixIcon: IconButton(
-                            tooltip: _masquerMotDePasse ? 'Afficher' : 'Masquer',
+                            tooltip: _masquerMotDePasse ? 'Afficher le mot de passe' : 'Masquer le mot de passe',
                             onPressed: () => setState(() => _masquerMotDePasse = !_masquerMotDePasse),
                             icon: Icon(_masquerMotDePasse ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                           ),

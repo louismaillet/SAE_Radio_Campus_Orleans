@@ -23,7 +23,8 @@ class RadioLogo extends StatelessWidget {
     } else if (url != null) {
       image = Image.network(url!, fit: BoxFit.contain, webHtmlElementStrategy: WebHtmlElementStrategy.prefer, errorBuilder: (context, error, stackTrace) => icone);
     }
-    return Container(
+    return ExcludeSemantics(
+      child: Container(
       width: size,
       height: size,
       padding: EdgeInsets.all(size * 0.08),
@@ -36,6 +37,7 @@ class RadioLogo extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Center(child: image),
+      ),
     );
   }
 }
@@ -64,7 +66,9 @@ class CoverImage extends StatelessWidget {
     if (url == null) {
       return remplacement;
     }
-    return Image.network(
+    // Décoratif, comme RadioLogo : le titre est écrit à côté.
+    return ExcludeSemantics(
+      child: Image.network(
       url!,
       fit: BoxFit.cover,
       // Web : balise <img> du navigateur, car le serveur d'images n'a pas de CORS.
@@ -83,6 +87,7 @@ class CoverImage extends StatelessWidget {
           ],
         );
       },
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ Application Flutter minimale « Radio Campus » pour Windows et mobile : sélect
 ## Lancer l'application
 
 ```bash
+cd mon_app
 flutter pub get
 flutter run -d windows
 ```
@@ -12,6 +13,7 @@ flutter run -d windows
 Sur Android :
 
 ```bash
+cd mon_app
 flutter emulators --launch mon_app_pixel
 flutter run -d emulator-5554
 ```

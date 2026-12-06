@@ -34,3 +34,14 @@ flutter run                             # choisit l'appareil lancé
 ```
 
 Aucune configuration supplémentaire : l'API Radio Campus et Supabase sont déjà branchés dans le code.
+
+## Lancer les tests
+
+```bash
+cd mon_app
+flutter test                              # toute la suite : 170 tests, environ 2 min
+flutter test test/logique_test.dart       # un seul fichier
+flutter test --plain-name "recherche"     # les tests dont le nom contient « recherche »
+```
+
+Les tests tournent **sans réseau** : `test/aide/fausse_api.dart` simule l'API Radio Campus. Le détail de chaque fichier et des résultats est dans [mon_app/docs/rapport-tests.md](mon_app/docs/rapport-tests.md).

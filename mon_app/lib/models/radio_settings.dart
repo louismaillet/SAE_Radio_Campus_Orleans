@@ -7,6 +7,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'campus_radio.dart';
 import 'page_module.dart';
 
+// Adresse complète, en http(s) (pour le site et le flux du direct).
+bool adresseWebValide(String? adresse) {
+  final uri = Uri.tryParse((adresse ?? '').trim());
+  return uri != null && (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty;
+}
+
 // Réglages choisis par le gérant d'une radio dans la page admin.
 class RadioSettings {
   const RadioSettings({
@@ -108,6 +114,9 @@ class RadioSettings {
 // Pour l'instant ils sont gardés sur l'appareil (shared_preferences) :
 // quand la base de données sera prête, il suffira de changer cette classe.
 class RadioSettingsRepository {
+  // Change à chaque enregistrement : les pages déjà ouvertes rechargent les réglages.
+  static final ValueNotifier<int> modifications = ValueNotifier(0);
+
   // Chaque radio a sa clé : "reglages_<slug>".
   static String _cle(String radioId) => 'reglages_$radioId';
 
@@ -123,21 +132,20 @@ class RadioSettingsRepository {
   static Future<void> save(RadioSettings reglages) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_cle(reglages.radioId), jsonEncode(reglages.toJson()));
+    modifications.value++;
   }
 
-  // Logos choisis par les gérants (slug -> image), pour la liste des radios.
-  static Future<Map<String, Uint8List>> loadLogos() async {
+  // Réglages enregistrés par les gérants (slug -> réglages), pour la liste des radios.
+  static Future<Map<String, RadioSettings>> loadTous() async {
     final prefs = await SharedPreferences.getInstance();
-    final logos = <String, Uint8List>{};
+    final tous = <String, RadioSettings>{};
     for (final cle in prefs.getKeys()) {
       if (cle.startsWith('reglages_')) {
         final json = jsonDecode(prefs.getString(cle)!) as Map<String, dynamic>;
         final reglages = RadioSettings.fromJson(json);
-        if (reglages.logo != null) {
-          logos[reglages.radioId] = reglages.logo!;
-        }
+        tous[reglages.radioId] = reglages;
       }
     }
-    return logos;
+    return tous;
   }
 }

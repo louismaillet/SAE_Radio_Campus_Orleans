@@ -31,6 +31,7 @@ class _LoginPageState extends State<LoginPage> {
   final _utilisateurController = TextEditingController();
   final _motDePasseController = TextEditingController();
   bool _masquerMotDePasse = true;
+  bool _enCours = false; // évite deux connexions (la 2e fermerait aussi l'espace gérant)
 
   @override
   void dispose() {
@@ -44,9 +45,10 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _seConnecter() async {
-    if (!_formKey.currentState!.validate()) {
+    if (_enCours || !_formKey.currentState!.validate()) {
       return;
     }
+    setState(() => _enCours = true);
     String? slug;
     try {
       // Le serveur vérifie utilisateur + mot de passe et renvoie la radio du gérant (null si faux).
@@ -74,8 +76,10 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  // Échec : on affiche pourquoi et on peut réessayer.
   void _message(String texte) {
     if (mounted) {
+      setState(() => _enCours = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
     }
   }
@@ -127,7 +131,7 @@ class _LoginPageState extends State<LoginPage> {
                         validator: _obligatoire,
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      FilledButton(onPressed: _seConnecter, child: const Text('Se connecter')),
+                      FilledButton(onPressed: _enCours ? null : _seConnecter, child: const Text('Se connecter')),
                     ],
                   ),
                 ),

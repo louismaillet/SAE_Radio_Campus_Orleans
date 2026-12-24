@@ -34,13 +34,13 @@ class NotificationService {
     if (!actif) {
       return;
     }
+    // App fermée ou en arrière-plan : Android affiche la notification tout seul.
+    // App ouverte : on l'affiche nous-mêmes dans un bandeau.
+    // En premier : hors ligne, l'abonnement ci-dessous peut échouer.
+    FirebaseMessaging.onMessage.listen(_afficherBandeau);
     // Android 13+ affiche une fenêtre « Autoriser les notifications ? ».
     await FirebaseMessaging.instance.requestPermission();
     await FirebaseMessaging.instance.subscribeToTopic('toutes');
-
-    // App fermée ou en arrière-plan : Android affiche la notification tout seul.
-    // App ouverte : on l'affiche nous-mêmes dans un bandeau.
-    FirebaseMessaging.onMessage.listen(_afficherBandeau);
   }
 
   static void _afficherBandeau(RemoteMessage message) {

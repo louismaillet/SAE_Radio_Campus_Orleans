@@ -49,11 +49,24 @@ class _RadioDetailsPageState extends State<RadioDetailsPage> {
   void initState() {
     super.initState();
     _future = _charger();
+    RadioSettingsRepository.modifications.addListener(_recharger);
+  }
+
+  @override
+  void dispose() {
+    RadioSettingsRepository.modifications.removeListener(_recharger);
+    super.dispose();
+  }
+
+  void _recharger() {
+    setState(() {
+      _future = _charger();
+    });
   }
 
   // Le site s'affiche si le gérant l'a choisi et a donné son adresse.
   bool _ouvreLeSite(RadioSettings reglages) {
-    return reglages.afficherSite && reglages.siteUrl != null;
+    return reglages.afficherSite && adresseWebValide(reglages.siteUrl);
   }
 
   Future<_Donnees> _charger() async {
@@ -108,16 +121,17 @@ class _RadioDetailsPageState extends State<RadioDetailsPage> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return _Erreur(onRetry: () => setState(() => _future = _charger()));
+                return _Erreur(onRetry: _recharger);
               }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
               final donnees = snapshot.data!;
+              // La clé recrée la vue (site, modules) quand les réglages ont été rechargés.
               if (_ouvreLeSite(donnees.reglages)) {
-                return _WebsiteView(radio: widget.radio, donnees: donnees, palette: _palette);
+                return _WebsiteView(key: ObjectKey(donnees), radio: widget.radio, donnees: donnees, palette: _palette);
               }
-              return _ContentView(radio: widget.radio, donnees: donnees, palette: _palette);
+              return _ContentView(key: ObjectKey(donnees), radio: widget.radio, donnees: donnees, palette: _palette);
             },
           ),
         ),
@@ -244,7 +258,7 @@ class _EnTete extends StatelessWidget {
 
 // Radio avec site web : petite barre (retour, logo, nom, direct) puis le site en plein écran.
 class _WebsiteView extends StatefulWidget {
-  const _WebsiteView({required this.radio, required this.donnees, required this.palette});
+  const _WebsiteView({super.key, required this.radio, required this.donnees, required this.palette});
   final CampusRadio radio;
   final _Donnees donnees;
   final RadioPalette palette;
@@ -261,7 +275,7 @@ class _WebsiteViewState extends State<_WebsiteView> {
     super.initState();
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted) // javascriptMode pour que le site web fonctionne correctement
-      ..loadRequest(Uri.parse(widget.donnees.reglages.siteUrl!));
+      ..loadRequest(Uri.parse(widget.donnees.reglages.siteUrl!.trim()));
   }
 
   @override
@@ -308,7 +322,7 @@ class _WebsiteViewState extends State<_WebsiteView> {
 
 // Radio sans site web : présentation puis les modules choisis par le gérant.
 class _ContentView extends StatefulWidget {
-  const _ContentView({required this.radio, required this.donnees, required this.palette});
+  const _ContentView({super.key, required this.radio, required this.donnees, required this.palette});
   final CampusRadio radio;
   final _Donnees donnees;
   final RadioPalette palette;
@@ -340,6 +354,7 @@ class _ContentViewState extends State<_ContentView> {
   }
 
   Future<void> _rafraichir() async {
+    RadioRepository.viderCache();
     setState(() => _rafraichissement++);
   }
 
@@ -376,7 +391,7 @@ class _ContentViewState extends State<_ContentView> {
               child: Column(
                 children: [
                   if (aDescription) ...[_Description(html: description), const SizedBox(height: AppSpacing.md)],
-                  _CarteInfos(radio: widget.radio, details: _details),
+                  _CarteInfos(radio: widget.radio, details: _details, flux: reglages.fluxDirect(widget.radio)),
                 ],
               ),
             ),
@@ -510,10 +525,11 @@ class _DescriptionState extends State<_Description> {
 
 // Infos pratiques : ville, adresse, contact, nombre d'émissions.
 class _CarteInfos extends StatelessWidget {
-  const _CarteInfos({required this.radio, required this.details});
+  const _CarteInfos({required this.radio, required this.details, required this.flux});
 
   final CampusRadio radio;
   final RadioDetails details;
+  final String? flux;
 
   @override
   Widget build(BuildContext context) {
@@ -555,7 +571,7 @@ class _CarteInfos extends StatelessWidget {
           if (details.address != null) ligne(Icons.place_outlined, 'Adresse', details.address!),
           if (details.email != null) ligne(Icons.mail_outline_rounded, 'Contact', details.email!),
           ligne(Icons.mic_none_rounded, 'Émissions', '${details.shows.length} à la grille'),
-          ligne(Icons.sensors_rounded, 'Direct', radio.streamUrl != null ? 'Disponible 24h/24' : 'Pas de flux direct'),
+          ligne(Icons.sensors_rounded, 'Direct', flux != null ? 'Disponible 24h/24' : 'Pas de flux direct'),
         ],
       ),
     );

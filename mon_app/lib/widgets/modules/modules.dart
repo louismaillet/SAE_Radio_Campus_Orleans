@@ -150,7 +150,9 @@ class _ChargementModuleState<T> extends State<ChargementModule<T>> {
         if (snapshot.hasError) {
           corps = EmptyState(
             message: 'Contenu indisponible.',
-            onRetry: () => setState(() => _future = widget.charger()),
+            onRetry: () => setState(() {
+              _future = widget.charger();
+            }),
           );
         } else if (snapshot.connectionState != ConnectionState.done) {
           // (pas hasData : un module peut charger null pour se masquer)

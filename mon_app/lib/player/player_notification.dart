@@ -13,6 +13,7 @@ class PlayerNotification extends BaseAudioHandler {
 
   final PlayerController _player;
   PlayerTrack? _pisteAffichee;
+  Duration? _dureeAffichee;
 
   // À appeler une fois au lancement, avant runApp.
   static Future<void> demarrer(PlayerController player) => AudioService.init(
@@ -26,8 +27,10 @@ class PlayerNotification extends BaseAudioHandler {
 
   void _maj() {
     final track = _player.track;
-    if (!identical(track, _pisteAffichee)) {
+    // La durée d'un podcast n'est connue qu'après le début de la lecture.
+    if (!identical(track, _pisteAffichee) || _player.duration != _dureeAffichee) {
       _pisteAffichee = track;
+      _dureeAffichee = _player.duration;
       if (track != null) {
         final logo = track.artworkUrl;
         mediaItem.add(
@@ -53,11 +56,20 @@ class PlayerNotification extends BaseAudioHandler {
     );
   }
 
+  // Un casque Bluetooth peut envoyer « pause » alors que c'est déjà en pause : rien à faire.
   @override
-  Future<void> play() => _player.toggle();
+  Future<void> play() async {
+    if (!_player.isPlaying) {
+      await _player.toggle();
+    }
+  }
 
   @override
-  Future<void> pause() => _player.toggle();
+  Future<void> pause() async {
+    if (_player.isPlaying) {
+      await _player.toggle();
+    }
+  }
 
   @override
   Future<void> stop() => _player.close();

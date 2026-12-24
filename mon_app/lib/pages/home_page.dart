@@ -57,7 +57,9 @@ class _HomePageState extends State<HomePage> {
 
   // Recharge la liste des radios (partagée par les deux onglets).
   Future<void> _rafraichir() async {
-    setState(() => _radios = widget.chargerRadios());
+    setState(() {
+      _radios = widget.chargerRadios();
+    });
     await _radios.then((_) {}, onError: (Object _) {});
   }
 
@@ -90,8 +92,13 @@ class _HomePageState extends State<HomePage> {
       body: IndexedStack(
         index: _onglet,
         children: [
-          _accueil(),
-          ExplorerPage(radios: _radios, onRafraichir: _rafraichir),
+          // Le logo d'une radio peut être dans les deux onglets : seul l'onglet affiché
+          // participe à l'animation Hero (deux fois le même tag est interdit).
+          HeroMode(enabled: _onglet == 0, child: _accueil()),
+          HeroMode(
+            enabled: _onglet == 1,
+            child: ExplorerPage(radios: _radios, onRafraichir: _rafraichir),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(

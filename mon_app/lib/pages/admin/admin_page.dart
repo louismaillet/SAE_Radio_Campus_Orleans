@@ -24,7 +24,6 @@ class AdminPage extends StatefulWidget {
 }
 
 class _AdminPageState extends State<AdminPage> {
-  late Future<List<CampusRadio>> _radiosFuture;
   // Radio gérée (null tant qu'il n'est pas connecté).
   CampusRadio? _radio;
   GerantConnecte? _gerant;
@@ -32,7 +31,6 @@ class _AdminPageState extends State<AdminPage> {
   @override
   void initState() {
     super.initState();
-    _radiosFuture = RadioRepository.getRadios();
     WidgetsBinding.instance.addPostFrameCallback((_) => _connexion());
   }
 
@@ -52,7 +50,16 @@ class _AdminPageState extends State<AdminPage> {
       return;
     }
     final slug = gerant.slug;
-    final radios = await _radiosFuture;
+    final List<CampusRadio> radios;
+    try {
+      radios = await RadioRepository.getRadios();
+    } catch (_) {
+      if (mounted) {
+        _message('Impossible de charger ta radio, vérifie ta connexion internet.');
+        Navigator.of(context).pop();
+      }
+      return;
+    }
     CampusRadio? radio;
     for (final candidate in radios) {
       if (candidate.id == slug) {
@@ -188,6 +195,9 @@ class _AdminShellState extends State<AdminShell> {
 
   // Une section a changé un réglage : on met à jour le brouillon et l'aperçu.
   void _modifier(AdminDraft brouillon) {
+    if (!mounted) {
+      return; // déconnecté pendant l'analyse du logo
+    }
     setState(() => _brouillon = brouillon);
     _majApercu();
   }
@@ -204,6 +214,9 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   void _message(String texte) {
+    if (!mounted) {
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
   }
 
@@ -213,6 +226,11 @@ class _AdminShellState extends State<AdminShell> {
     if (reglages.afficherSite && reglages.siteUrl == null) {
       setState(() => _section = AdminSection.apparence);
       _message("Indique l'adresse de ton site web.");
+      return;
+    }
+    if (reglages.afficherSite && !adresseWebValide(reglages.siteUrl)) {
+      setState(() => _section = AdminSection.apparence);
+      _message('Adresse du site invalide (elle doit commencer par https://).');
       return;
     }
     await RadioSettingsRepository.save(reglages);

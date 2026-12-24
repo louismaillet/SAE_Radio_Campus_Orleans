@@ -30,7 +30,8 @@ class PlayerTrack {
 // Un seul lecteur audio pour toute l'appli : le lecteur du bas d'écran
 // et tous les boutons "lecture" passent par lui.
 class PlayerController extends ChangeNotifier {
-  PlayerController() {
+  // [lecteur] : remplaçable dans les tests (pas de plugin audio).
+  PlayerController({Lecteur? lecteur}) : _player = lecteur ?? Lecteur() {
     _abonnements.addAll([
       _player.onPlayerStateChanged.listen((etat) {
         _playing = etat == PlayerState.playing;
@@ -39,25 +40,40 @@ class PlayerController extends ChangeNotifier {
       _player.onDurationChanged.listen((duree) {
         _duration = duree;
         notifyListeners();
-      }),
+      }, onError: _coupure),
       // La position change très souvent : elle a son propre notifier
       // pour ne pas reconstruire toute l'appli plusieurs fois par seconde.
       _player.onPositionChanged.listen((p) => position.value = p),
       _player.onPlayerComplete.listen((_) {
         position.value = Duration.zero;
         _playing = false;
+        _termine = true;
         notifyListeners();
-      }),
+      }, onError: _coupure),
     ]);
   }
 
-  final Lecteur _player = Lecteur();
+  static const String _messageErreur = 'Lecture impossible pour le moment.';
+
+  // Le flux s'est coupé pendant l'écoute (les erreurs de chargement passent par _lancer).
+  void _coupure(Object _) {
+    if (_track == null || _loading) {
+      return;
+    }
+    _error = _messageErreur;
+    _playing = false;
+    notifyListeners();
+  }
+
+  final Lecteur _player;
   final List<StreamSubscription<Object?>> _abonnements = [];
   final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
 
   PlayerTrack? _track;
   bool _playing = false;
   bool _loading = false;
+  bool _termine = false; // podcast écouté jusqu'au bout : le lecteur a libéré sa source
+  int _essai = 0; // change à chaque lancement ou fermeture, pour ignorer un ancien chargement
   Duration? _duration;
   String? _error;
 
@@ -79,7 +95,6 @@ class PlayerController extends ChangeNotifier {
     }
     _track = track;
     _duration = null;
-    _error = null;
     position.value = Duration.zero;
     await _lancer();
   }
@@ -95,7 +110,7 @@ class PlayerController extends ChangeNotifier {
       await (track.isLive ? _player.stop() : _player.pause());
       return;
     }
-    if (track.isLive || _error != null) {
+    if (track.isLive || _error != null || _termine) {
       await _lancer();
     } else {
       await _player.resume();
@@ -103,20 +118,39 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> _lancer() async {
+    _essai++;
+    final essai = _essai;
     _loading = true;
+    _error = null;
+    _termine = false;
     notifyListeners();
+    String? erreur;
     try {
       await _player.play(_track!.url);
     } catch (_) {
       // Flux coupé, adresse http bloquée par le navigateur...
-      _error = 'Lecture impossible pour le moment.';
+      erreur = _messageErreur;
+    }
+    // Un autre morceau a été lancé (ou le lecteur fermé) pendant le chargement.
+    if (essai != _essai) {
+      return;
+    }
+    if (erreur != null) {
+      _error = erreur;
       _playing = false;
     }
     _loading = false;
     notifyListeners();
   }
 
-  Future<void> seek(Duration cible) => _player.seek(cible);
+  Future<void> seek(Duration cible) async {
+    if (_loading || _termine) {
+      return;
+    }
+    // Tout de suite, sans attendre le lecteur : le curseur suit le doigt et les ±10 s s'ajoutent.
+    position.value = cible;
+    await _player.seek(cible);
+  }
 
   // Recule ou avance dans le podcast, sans sortir de ses limites.
   Future<void> skip(Duration decalage) {
@@ -127,19 +161,24 @@ class PlayerController extends ChangeNotifier {
     } else if (duree != null && cible > duree) {
       cible = duree;
     }
-    return _player.seek(cible);
+    return seek(cible);
   }
 
   // Ferme le lecteur du bas.
   Future<void> close() async {
-    await _player.stop();
+    // D'abord l'affichage : le mini-lecteur balayé doit disparaître immédiatement (Dismissible l'exige).
+    _essai++;
     _track = null;
     _error = null;
+    _loading = false;
+    _playing = false;
     notifyListeners();
+    await _player.stop();
   }
 
   @override
   void dispose() {
+    _essai++;
     for (final abonnement in _abonnements) {
       abonnement.cancel();
     }

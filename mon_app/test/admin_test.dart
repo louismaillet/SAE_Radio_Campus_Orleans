@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -118,6 +119,23 @@ void main() {
     });
   });
 
+  // Page de connexion remplacée : on la referme avec un gérant, comme après un login réussi.
+  testWidgets('connecté mais API en panne : message et retour, pas de chargement sans fin', (tester) async {
+    telephone(tester);
+    final api = FausseApi();
+    await api.appeler(() async {
+      await tester.pumpWidget(dansLAppli(const Scaffold(body: Text('accueil'))));
+      final navigateur = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(navigateur.push(MaterialPageRoute<void>(builder: (_) => const AdminPage())));
+      await attendre(tester);
+      expect(find.byType(LoginPage), findsOneWidget);
+      navigateur.pop(_gerant);
+      await attendre(tester);
+    });
+    expect(find.byType(AdminPage), findsNothing);
+    expect(find.text('Impossible de charger ta radio, vérifie ta connexion internet.'), findsOneWidget);
+  });
+
   group('Espace gérant', () {
     // En premier : les podcasts sont gardés en mémoire dans l'environnement du premier test qui les charge.
     testWidgets('tableau de bord : chiffres de la radio, rien à enregistrer', (tester) async {
@@ -195,6 +213,11 @@ void main() {
       expect(admin.enregistrerActif, isTrue);
       await admin.faire(() => tester.tap(find.text('Enregistrer')));
       expect(find.text("Indique l'adresse de ton site web."), findsOneWidget);
+      expect(await admin.reglagesEnregistres(), isNull);
+
+      // Sans https:// : la page de la radio planterait.
+      await tester.enterText(find.widgetWithText(TextField, 'Adresse du site'), 'www.radio-test.fr');
+      await admin.faire(() => tester.tap(find.text('Enregistrer')));
       expect(await admin.reglagesEnregistres(), isNull);
 
       await tester.enterText(find.widgetWithText(TextField, 'Adresse du site'), 'https://radio-test.fr');

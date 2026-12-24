@@ -67,6 +67,7 @@ class _NotificationFormState extends State<NotificationForm> {
           'motDePasse': widget.gerant.motDePasse,
         },
       );
+      if (!mounted) return; // le gérant a changé de section pendant l'envoi
       _titreController.clear();
       _texteController.clear();
       _message('Notification envoyée.');

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mon_app/models/campus_radio.dart';
+import 'package:mon_app/models/radio_settings.dart';
 import 'package:mon_app/pages/accueil_page.dart';
 import 'package:mon_app/pages/explorer_page.dart';
 import 'package:mon_app/pages/home_page.dart';
@@ -77,6 +78,31 @@ void main() {
       await tester.pump();
       expect(find.text('Radio Phénix'), findsOneWidget);
       expect(find.byType(RadioCard), findsOneWidget);
+    });
+
+    testWidgets('recherche sans accents', (tester) async {
+      await _explorer(tester);
+      await tester.enterText(find.byType(TextField), 'orleans');
+      await tester.pump();
+      expect(find.text('Radio Campus Orléans'), findsOneWidget);
+    });
+
+    testWidgets('flux choisi par le gérant : lancé aussi depuis la carte de la radio', (tester) async {
+      await _explorer(tester);
+      await RadioSettingsRepository.save(
+        const RadioSettings(
+          radioId: 'phenix',
+          afficherSite: false,
+          siteUrl: null,
+          logo: null,
+          couleur: null,
+          streamUrl: 'https://flux/gerant',
+        ),
+      );
+      await attendre(tester, 2);
+      final boutons = tester.widgetList<PlayFab>(find.byType(PlayFab)).map((b) => b.track.url);
+      expect(boutons, contains('https://flux/gerant'));
+      expect(boutons, isNot(contains('https://flux/phenix')));
     });
 
     testWidgets('recherche sans résultat', (tester) async {
@@ -235,16 +261,26 @@ void main() {
       await api.appeler(() async {
         await tester.tap(find.text('Explorer'));
         await attendre(tester, 2);
-        // BUG (voir rapport) : _rafraichir passe à setState une fonction qui renvoie un Future.
-        // L'erreur sort de façon asynchrone : on l'attrape pour la constater.
-        final erreurs = <Object>[];
-        await runZonedGuarded(() => tester.tap(find.text('Réessayer')), (e, _) => erreurs.add(e));
+        await tester.tap(find.text('Réessayer'));
         await attendre(tester, 2);
-        expect(erreurs.single, isAssertionError);
       });
-      // Le rechargement est bien lancé, mais l'écran ne se redessine pas (la liste reste en erreur).
       expect(appels, 2);
-      expect(find.text('Impossible de charger les radios.'), findsOneWidget);
+      expect(find.text('Impossible de charger les radios.'), findsNothing);
+      expect(find.byType(RadioCard), findsNWidgets(3));
+    });
+
+    testWidgets('ouvrir une radio depuis Explorer avec une radio par défaut : pas de logo en double', (tester) async {
+      SharedPreferences.setMockInitialValues({RadioChoisie.cle: 'radio-orleans'});
+      final api = FausseApi(_api);
+      await afficher(tester, () async => _radios, api);
+      await api.appeler(() async {
+        await tester.tap(find.text('Explorer'));
+        await attendre(tester, 2);
+        await tester.tap(find.text('Radio Campus Tours'));
+        await attendre(tester);
+      });
+      expect(tester.takeException(), isNull);
+      expect(find.byType(RadioDetailsPage), findsOneWidget);
     });
   });
 }

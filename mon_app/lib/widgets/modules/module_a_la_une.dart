@@ -54,9 +54,11 @@ class ModuleALaUne extends StatelessWidget {
               track: _track(episode),
             );
           default:
-            final articles = await RadioRepository.getArticlesDetailles();
-            final article = articles.where((a) => a.slug == slug).firstOrNull;
-            if (article == null) {
+            // Directement par son slug : l'article choisi n'est pas forcément parmi les 30 derniers.
+            final RadioContent article;
+            try {
+              article = await RadioRepository.getArticle(slug);
+            } on IntrouvableException {
               return null;
             }
             return GrandeCarte(

@@ -165,7 +165,7 @@ class RadioContent {
       type: RadioContentType.podcast,
       title: json['title'] as String,
       description: (json['contentExcerpt'] as String?) ?? '',
-      date: _formatDate(DateTime.parse(json['createdAt'] as String)),
+      date: _formatDate(DateTime.parse(json['createdAt'] as String).toLocal()),
       audioUrl: json['mediaUrl'] as String?,
       imageUrl: _imageUrl(json['imageUrl']),
       showSlug: emission is Map ? emission['slug'] as String? : null,
@@ -260,6 +260,9 @@ String? _imageUrl(dynamic images) {
   return null;
 }
 
+// L'API répond 404 : l'élément n'existe pas (ou plus).
+class IntrouvableException implements Exception {}
+
 class RadioRepository {
   static const String _host = 'api.radiocampus.org';
 
@@ -275,6 +278,9 @@ class RadioRepository {
     } else {
       final url = Uri.https(_host, '/api$path', params);
       reponse = await http.get(url, headers: {'Accept': 'application/ld+json'});
+    }
+    if (reponse.statusCode == 404) {
+      throw IntrouvableException();
     }
     // utf8.decode sur les octets pour bien garder les accents.
     return jsonDecode(utf8.decode(reponse.bodyBytes)) as Map<String, dynamic>;
@@ -298,6 +304,12 @@ class RadioRepository {
   // Tous les podcasts publiés, du plus récent au plus ancien.
   // L'appel est gardé en mémoire : les pages radio s'en servent.
   static Future<List<Map<String, dynamic>>>? _podcastsCache;
+
+  // Pour "tirer pour rafraîchir" : le prochain appel redemande les podcasts et les articles à l'API.
+  static void viderCache() {
+    _podcastsCache = null;
+    _articlesCache = null;
+  }
 
   static Future<List<Map<String, dynamic>>> _podcastsPublies() {
     final cache = _podcastsCache;

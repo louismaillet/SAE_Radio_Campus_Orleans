@@ -227,13 +227,13 @@ class DashboardSection extends StatelessWidget {
                   _Kpi(
                     icone: Icons.podcasts_rounded,
                     titre: 'Podcasts publiés',
-                    valeur: enCours ? '…' : '${podcasts.length}',
+                    valeur: enCours ? '…' : (contenu.hasError ? '—' : '${podcasts.length}'),
                     couleur: scheme.primary,
                   ),
                   _Kpi(
                     icone: Icons.mic_rounded,
                     titre: 'Émissions',
-                    valeur: details.hasData ? '${details.data!.shows.length}' : '…',
+                    valeur: details.hasData ? '${details.data!.shows.length}' : (details.hasError ? '—' : '…'),
                     couleur: scheme.tertiary,
                   ),
                   _Kpi(
@@ -260,6 +260,8 @@ class DashboardSection extends StatelessWidget {
                     description: 'Les 5 derniers épisodes de tes émissions',
                     child: enCours
                         ? const Skeleton(height: 160)
+                        : contenu.hasError
+                        ? const EmptyState(message: 'Impossible de charger tes podcasts.', icon: Icons.wifi_off_rounded)
                         : podcasts.isEmpty
                         ? const EmptyState(message: 'Aucun podcast publié pour le moment.')
                         : _ListePodcastsSimple(podcasts: podcasts.take(5).toList()),
@@ -761,11 +763,7 @@ class _DialogueFluxState extends State<_DialogueFlux> {
   }
 
   String? _valider(String? texte) {
-    final uri = Uri.tryParse((texte ?? '').trim());
-    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https') || uri.host.isEmpty) {
-      return 'Adresse invalide (elle doit commencer par https://)';
-    }
-    return null;
+    return adresseWebValide(texte) ? null : 'Adresse invalide (elle doit commencer par https://)';
   }
 
   void _ok() {

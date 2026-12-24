@@ -39,6 +39,7 @@ Map<String, Object> _api() => {
   },
   '/api/articles/a1': jsonArticle('a1', tags: ['musique']),
   '/api/articles/a2': jsonArticle('a2', tags: ['sport']),
+  '/api/articles/ancien': jsonArticle('ancien'), // absent de la liste des derniers articles
   '/api/tags': {
     'member': [
       {'slug': 'musique', 'name': 'Musique'},
@@ -104,6 +105,8 @@ void main() {
   testWidgets('modules à articles : À la Une article, articles par tags', (tester) async {
     final api = await _page(tester, [
       _m(ModuleType.aLaUne, {'genre': 'article', 'slug': 'a2'}),
+      _m(ModuleType.aLaUne, {'genre': 'article', 'slug': 'ancien'}),
+      _m(ModuleType.aLaUne, {'genre': 'article', 'slug': 'supprime'}),
       _m(ModuleType.articlesTags, {
         'tags': ['musique'],
         'nombre': 5,
@@ -117,13 +120,16 @@ void main() {
 
     await _voir(tester, api, find.text('À LA UNE · ARTICLE'));
     expect(find.text('Article a2'), findsWidgets);
+    await _voir(tester, api, find.text('Article ancien'));
 
     await _voir(tester, api, find.text('Musique'));
     await _voir(tester, api, find.text('Article a1'));
 
     await _voir(tester, api, find.text('Ma sélection'));
     await _voir(tester, api, find.text('Aucun article récent pour ces thèmes.'));
-    // 1 article par la Une + 1 de la requête liste + 2 détails, chargés une seule fois.
+    // L'article supprimé (404) est masqué, sans erreur.
+    expect(find.text('Contenu indisponible.'), findsNothing);
+    // Détail chargé une seule fois pour les deux modules par tags.
     expect(api.nombre('/api/articles/a1'), 1);
   });
 

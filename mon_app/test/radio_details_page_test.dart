@@ -163,13 +163,61 @@ void main() {
     api.reponses.addAll(_api());
     await api.appeler(() async {
       await tester.tap(find.text('Réessayer'));
-      // BUG (voir rapport) : le bouton passe à setState une fonction qui renvoie un Future.
-      // En mode debug Flutter lève une erreur ; la page se recharge quand même ensuite.
-      expect(tester.takeException(), isAssertionError);
       await attendre(tester);
     });
     expect(find.text('Impossible de charger cette radio.'), findsNothing);
     expect(find.text('RADIO TEST 88.3 FM'), findsOneWidget);
+  });
+
+  testWidgets('le gérant enregistre un réglage : la page déjà ouverte se met à jour', (tester) async {
+    final api = FausseApi(_api());
+    await _afficher(tester, api, radio: _sansFlux);
+    expect(find.byType(LiveButton), findsNothing);
+    await api.appeler(() async {
+      await RadioSettingsRepository.save(
+        const RadioSettings(
+          radioId: 'radio-test',
+          afficherSite: false,
+          siteUrl: null,
+          logo: null,
+          couleur: null,
+          streamUrl: 'https://flux/gerant',
+        ),
+      );
+      await attendre(tester);
+    });
+    expect(find.byType(LiveButton), findsOneWidget);
+    await _defiler(tester, api, find.text('Disponible 24h/24')); // la carte Infos suit aussi
+  });
+
+  testWidgets('adresse de site invalide déjà enregistrée : version appli, pas de plantage', (tester) async {
+    const reglages = RadioSettings(
+      radioId: 'radio-test',
+      afficherSite: true,
+      siteUrl: 'www.radio.fr',
+      logo: null,
+      couleur: null,
+    );
+    SharedPreferences.setMockInitialValues({'reglages_radio-test': jsonEncode(reglages.toJson())});
+    await _afficher(tester, FausseApi(_api()));
+    expect(tester.takeException(), isNull);
+    expect(find.text('RADIO TEST 88.3 FM'), findsOneWidget);
+  });
+
+  testWidgets('tirer pour rafraîchir recharge les podcasts', (tester) async {
+    RadioRepository.viderCache();
+    final api = FausseApi(_api());
+    await _afficher(tester, api);
+    await _defiler(tester, api, find.text('Épisode p01'));
+    final avant = api.nombre('/api/podcasts');
+    await api.appeler(() async {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+      await attendre(tester, 3);
+      await tester.fling(find.byType(Scrollable).first, const Offset(0, 400), 1500);
+      await attendre(tester);
+    });
+    await _defiler(tester, api, find.text('Épisode p01'));
+    expect(api.nombre('/api/podcasts'), greaterThan(avant));
   });
 
   testWidgets('radio sans description : pas de bloc « À propos »', (tester) async {

@@ -99,9 +99,12 @@ void main() {
     });
 
     test('réponse qui n\'est pas du JSON : erreur (la page affiche « Réessayer »)', () async {
-      // 404 -> corps "introuvable" -> jsonDecode échoue.
-      final api = _FausseApi({});
-      expect(api.appeler(RadioRepository.getRadios), throwsA(isA<FormatException>()));
+      final client = MockClient((_) async => http.Response('panne', 500));
+      expect(http.runWithClient(RadioRepository.getRadios, () => client), throwsA(isA<FormatException>()));
+    });
+
+    test('404 : IntrouvableException', () async {
+      expect(_FausseApi({}).appeler(RadioRepository.getRadios), throwsA(isA<IntrouvableException>()));
     });
   });
 

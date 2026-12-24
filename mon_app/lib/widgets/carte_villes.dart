@@ -80,8 +80,11 @@ class _CarteVillesState extends State<CarteVilles> with TickerProviderStateMixin
   }
 
   void _zoomer(double delta) {
+    if (!_prete) return;
     final camera = _controleur.camera;
-    _allerA(camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());
+    // Autour du centre de la partie visible, sinon la carte glisse à chaque appui.
+    final centreVisible = camera.screenOffsetToLatLng(camera.nonRotatedSize.center(Offset.zero) + _decalage);
+    _allerA(centreVisible, (camera.zoom + delta).clamp(2, 18).toDouble());
   }
 
   @override

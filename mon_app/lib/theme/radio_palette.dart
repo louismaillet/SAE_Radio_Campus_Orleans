@@ -103,14 +103,22 @@ class RadioPaletteResolver {
     return api != null ? RadioPalette(api, PaletteSource.api) : RadioPalette.defaut;
   }
 
+  // Un échec (hors ligne...) n'est pas gardé : on réessaiera à la prochaine ouverture.
+  static Future<Color?> _memoriser(String cle, ImageProvider image) async {
+    final couleur = await (_cache[cle] ??= _extraire(image));
+    if (couleur == null) {
+      _cache.remove(cle);
+    }
+    return couleur;
+  }
+
   static Future<Color?> couleurDuLogo({Uint8List? logoBytes, String? logoUrl}) {
     if (logoBytes != null) {
-      // Clé courte : taille + quelques octets suffisent à distinguer deux images.
-      final cle = 'bytes:${logoBytes.length}:${logoBytes.take(16).join(',')}';
-      return _cache[cle] ??= _extraire(MemoryImage(logoBytes));
+      // Toute l'image : les premiers octets sont les mêmes pour tous les PNG.
+      return _memoriser('bytes:${Object.hashAll(logoBytes)}', MemoryImage(logoBytes));
     }
     if (logoUrl != null) {
-      return _cache['url:$logoUrl'] ??= _extraire(NetworkImage(logoUrl));
+      return _memoriser('url:$logoUrl', NetworkImage(logoUrl));
     }
     return Future.value(null);
   }

@@ -46,11 +46,12 @@ void main() {
       expect(p.audioUrl, isNull);
     });
 
-    test('podcast : la date affichée est le jour UTC, pas le jour local', () {
-      // Publié le 5 mars à 00h30 heure de Paris = 4 mars 23h30 UTC.
-      // Comportement actuel noté dans le rapport : la date affichée est le 04/03.
-      final p = RadioContent.fromPodcastJson({'title': 'p', 'createdAt': '2026-03-05T00:30:00+01:00'});
-      expect(p.date, '04/03/2026');
+    test('podcast : la date affichée est le jour local, pas le jour UTC', () {
+      // Minuit et demi, heure de l'appareil (quel que soit son fuseau), envoyé en UTC par l'API.
+      final utc = DateTime(2026, 3, 5, 0, 30).toUtc().toIso8601String();
+      expect(RadioContent.fromPodcastJson({'title': 'p', 'createdAt': utc}).date, '05/03/2026');
+      final soir = DateTime(2026, 3, 5, 23, 30).toUtc().toIso8601String();
+      expect(RadioContent.fromPodcastJson({'title': 'p', 'createdAt': soir}).date, '05/03/2026');
     });
 
     test('article : tags mal formés ignorés', () {
@@ -251,16 +252,25 @@ void main() {
       expect(r.modules!.single.type, ModuleType.direct);
     });
 
-    test('dépôt : loadLogos ne renvoie que les radios avec logo', () async {
+    test('adresseWebValide : http(s) avec un domaine', () {
+      expect(adresseWebValide(' https://radio.fr/live '), isTrue);
+      expect(adresseWebValide('http://radio.fr'), isTrue);
+      for (final adresse in [null, '', 'www.radio.fr', 'https://', 'ftp://radio.fr', 'pas une adresse']) {
+        expect(adresseWebValide(adresse), isFalse, reason: '$adresse');
+      }
+    });
+
+    test('dépôt : loadTous renvoie les réglages de chaque radio enregistrée', () async {
       await RadioSettingsRepository.save(
         RadioSettings(radioId: 'a', afficherSite: false, siteUrl: null, logo: Uint8List.fromList([9]), couleur: null),
       );
       await RadioSettingsRepository.save(
         const RadioSettings(radioId: 'b', afficherSite: false, siteUrl: null, logo: null, couleur: null),
       );
-      final logos = await RadioSettingsRepository.loadLogos();
-      expect(logos.keys, ['a']);
-      expect(logos['a'], [9]);
+      final reglages = await RadioSettingsRepository.loadTous();
+      expect(reglages.keys, unorderedEquals(['a', 'b']));
+      expect(reglages['a']!.logo, [9]);
+      expect(reglages['b']!.logo, isNull);
     });
   });
 

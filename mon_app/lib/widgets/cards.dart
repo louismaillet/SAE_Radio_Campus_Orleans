@@ -197,17 +197,18 @@ class PodcastTile extends StatelessWidget {
 // Carte d'une radio du réseau, avec un bouton pour écouter le direct sans l'ouvrir.
 // Faite pour une grille à hauteur fixe (mainAxisExtent ~ 168).
 class RadioCard extends StatelessWidget {
-  const RadioCard({required this.radio, required this.onTap, this.logo, super.key});
+  const RadioCard({required this.radio, required this.onTap, this.logo, this.flux, super.key});
 
   final CampusRadio radio;
   final Uint8List? logo;
+  final String? flux; // direct à lire (celui du gérant ou de l'API), null = pas de bouton
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final textes = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final flux = radio.streamUrl;
+    final flux = this.flux;
     final player = PlayerScope.of(context);
     final enLecture = flux != null && player.isCurrent(flux) && player.isPlaying;
 

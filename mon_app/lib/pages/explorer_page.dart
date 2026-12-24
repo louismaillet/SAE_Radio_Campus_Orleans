@@ -8,6 +8,7 @@ import '../models/campus_radio.dart';
 import '../models/radio_settings.dart';
 import '../services/radio_choisie.dart';
 import '../theme/app_theme.dart';
+import '../villes/villes.dart';
 import '../widgets/cards.dart';
 import '../widgets/images.dart';
 import '../widgets/theme_toggle.dart';
@@ -27,32 +28,37 @@ class ExplorerPage extends StatefulWidget {
 }
 
 class _ExplorerPageState extends State<ExplorerPage> {
-  // Logos ajoutés par les gérants (slug -> image).
-  Map<String, Uint8List> _logos = {};
+  // Réglages des gérants (slug -> réglages) : logo et flux du direct.
+  Map<String, RadioSettings> _reglages = {};
   String _recherche = '';
 
   @override
   void initState() {
     super.initState();
-    _chargerLogos();
+    _chargerReglages();
+    RadioSettingsRepository.modifications.addListener(_chargerReglages);
   }
 
-  // Tirer la liste vers le bas : on recharge les radios et les logos.
+  @override
+  void dispose() {
+    RadioSettingsRepository.modifications.removeListener(_chargerReglages);
+    super.dispose();
+  }
+
+  // Tirer la liste vers le bas : on recharge les radios et les réglages.
   Future<void> _rafraichir() async {
-    await Future.wait([widget.onRafraichir(), _chargerLogos()]);
+    await Future.wait([widget.onRafraichir(), _chargerReglages()]);
   }
 
-  Future<void> _chargerLogos() async {
-    final logos = await RadioSettingsRepository.loadLogos();
+  Future<void> _chargerReglages() async {
+    final reglages = await RadioSettingsRepository.loadTous();
     if (mounted) {
-      setState(() => _logos = logos);
+      setState(() => _reglages = reglages);
     }
   }
 
-  // Ouvre l'espace gérant, puis recharge les logos au retour (il a pu en changer).
-  Future<void> _ouvrirAdmin() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => const AdminPage()));
-    _chargerLogos();
+  void _ouvrirAdmin() {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => const AdminPage()));
   }
 
   // L'utilisateur choisit une radio : on propose d'en faire sa radio par défaut
@@ -69,7 +75,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
       showDragHandle: true,
       // La feuille prend la hauteur de son contenu (et défile sur les petits écrans).
       isScrollControlled: true,
-      builder: (context) => _FeuilleRadioParDefaut(radio: radio, logo: _logos[radio.id]),
+      builder: (context) => _FeuilleRadioParDefaut(radio: radio, logo: _reglages[radio.id]?.logo),
     );
     if (choix == null || !mounted) {
       return; // feuille fermée sans choisir
@@ -177,9 +183,9 @@ class _ExplorerPageState extends State<ExplorerPage> {
   }
 
   List<Widget> _sectionRadios(BuildContext context, List<CampusRadio>? radios, {required bool erreur}) {
-    final recherche = _recherche.toLowerCase();
+    final recherche = normaliser(_recherche); // sans accents ni majuscules, comme sur la carte
     final filtrees = (radios ?? [])
-        .where((r) => r.name.toLowerCase().contains(recherche) || (r.city ?? '').toLowerCase().contains(recherche))
+        .where((r) => normaliser(r.name).contains(recherche) || normaliser(r.city ?? '').contains(recherche))
         .toList();
     // 2 colonnes sur téléphone, 3 sur tablette.
     final grille = SliverGridDelegateWithFixedCrossAxisCount(
@@ -209,8 +215,16 @@ class _ExplorerPageState extends State<ExplorerPage> {
       contenu = SliverGrid(
         gridDelegate: grille,
         delegate: SliverChildBuilderDelegate(
-          (context, i) =>
-              RadioCard(radio: filtrees[i], logo: _logos[filtrees[i].id], onTap: () => _choisirRadio(filtrees[i])),
+          (context, i) {
+            final radio = filtrees[i];
+            final reglages = _reglages[radio.id];
+            return RadioCard(
+              radio: radio,
+              logo: reglages?.logo,
+              flux: reglages?.fluxDirect(radio) ?? radio.streamUrl,
+              onTap: () => _choisirRadio(radio),
+            );
+          },
           childCount: filtrees.length,
         ),
       );

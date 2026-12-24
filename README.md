@@ -39,7 +39,7 @@ Aucune configuration supplémentaire : l'API Radio Campus et Supabase sont déj�
 
 ```bash
 cd mon_app
-flutter test                              # toute la suite : 170 tests, environ 2 min
+flutter test                              # toute la suite : 189 tests, environ 2 min
 flutter test test/logique_test.dart       # un seul fichier
 flutter test --plain-name "recherche"     # les tests dont le nom contient « recherche »
 ```

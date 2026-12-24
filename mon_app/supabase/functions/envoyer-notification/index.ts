@@ -15,15 +15,25 @@ import { JWT } from "npm:google-auth-library@9";
 
 const RADIO_NATIONALE = "radio-campus-france";
 
+// Version web de l'app : sans ces en-têtes, le navigateur bloque l'appel.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
 // Réponse JSON avec un code HTTP.
 function reponse(code: number, contenu: object) {
   return new Response(JSON.stringify(contenu), {
     status: code,
-    headers: { "Content-Type": "application/json" },
+    headers: { ...CORS, "Content-Type": "application/json" },
   });
 }
 
 Deno.serve(async (req) => {
+  // Question préalable du navigateur (préliminaire CORS).
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: CORS });
+  }
   const { radioId, titre, texte, utilisateur, motDePasse } = await req.json();
   if (!radioId || !titre || !texte || !utilisateur || !motDePasse) {
     return reponse(400, { erreur: "Il manque une information." });

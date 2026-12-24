@@ -143,6 +143,12 @@ class FullPlayer extends StatelessWidget {
     final player = PlayerScope.of(context);
     final track = player.track;
     if (track == null) {
+      // Lecteur fermé ailleurs (notification, mini-lecteur balayé) : on ferme aussi la feuille.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+          Navigator.of(context).pop();
+        }
+      });
       return const SizedBox.shrink();
     }
     final theme = _themeLecteur(context, track);

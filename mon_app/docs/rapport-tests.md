@@ -111,6 +111,8 @@ Pour chaque problème relevé ci-dessus : ce qu'on en fait et pourquoi.
 
 **Ensuite :** corriger les points 1 et 8. Les autres points restent tels quels.
 
+**Mise à jour du 24 décembre 2026 :** points 1 et 8 corrigés, et les tests qui décrivaient ces bugs ont été changés. Le lecteur (point 4) est maintenant testé avec un faux `Lecteur` (`test/player_controller_test.dart`), et le zoom de la carte dans `test/carte_villes_test.dart`. Une réponse 404 (point 2) donne maintenant une `IntrouvableException`. La suite compte 189 tests ; les chiffres ci-dessus sont ceux du 3 décembre.
+
 ## Pas couvert
 
 - Site web dans la page radio (`_WebsiteView`) : la webview est un plugin natif, absent des tests.

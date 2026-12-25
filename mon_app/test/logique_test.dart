@@ -183,7 +183,7 @@ void main() {
       final a = PageModule.nouveau(ModuleType.actualites);
       final b = PageModule.nouveau(ModuleType.direct);
       expect(deplacer([a, b], 0, 0), [a, b]);
-      expect(deplacer([a, b], 0, 1), [a, b]); // indices de ReorderableListView
+      expect(deplacer([a, b], 0, 1), [b, a]); // indices de onReorderItem
     });
 
     test('AdminDraft.copyWith remet à null ou garde', () {

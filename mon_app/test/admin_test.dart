@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -78,7 +77,7 @@ void main() {
   group('Connexion', () {
     Future<void> ouvrir(WidgetTester tester) async {
       telephone(tester);
-      await tester.pumpWidget(dansLAppli(const LoginPage()));
+      await tester.pumpWidget(dansLAppli(LoginPage(onConnecte: (_) async {})));
       await attendre(tester, 2);
     }
 
@@ -117,23 +116,6 @@ void main() {
       expect(find.text('Connexion impossible, vérifie ta connexion internet.'), findsOneWidget);
       expect(find.byType(LoginPage), findsOneWidget);
     });
-  });
-
-  // Page de connexion remplacée : on la referme avec un gérant, comme après un login réussi.
-  testWidgets('connecté mais API en panne : message et retour, pas de chargement sans fin', (tester) async {
-    telephone(tester);
-    final api = FausseApi();
-    await api.appeler(() async {
-      await tester.pumpWidget(dansLAppli(const Scaffold(body: Text('accueil'))));
-      final navigateur = tester.state<NavigatorState>(find.byType(Navigator));
-      unawaited(navigateur.push(MaterialPageRoute<void>(builder: (_) => const AdminPage())));
-      await attendre(tester);
-      expect(find.byType(LoginPage), findsOneWidget);
-      navigateur.pop(_gerant);
-      await attendre(tester);
-    });
-    expect(find.byType(AdminPage), findsNothing);
-    expect(find.text('Impossible de charger ta radio, vérifie ta connexion internet.'), findsOneWidget);
   });
 
   group('Espace gérant', () {
@@ -225,6 +207,17 @@ void main() {
       final enregistres = (await admin.reglagesEnregistres())!;
       expect(enregistres['afficherSite'], isTrue);
       expect(enregistres['siteUrl'], 'https://radio-test.fr');
+    });
+
+    testWidgets('apparence : adresse de site invalide refusée', (tester) async {
+      final admin = _Admin(tester);
+      await admin.ouvrir();
+      await admin.section('Apparence');
+      await admin.faire(() => tester.tap(find.text('Mon site web')));
+      await tester.enterText(find.widgetWithText(TextField, 'Adresse du site'), 'radio-test.fr');
+      await admin.faire(() => tester.tap(find.text('Enregistrer')));
+      expect(find.text('Adresse du site invalide (elle doit commencer par https://).'), findsOneWidget);
+      expect(await admin.reglagesEnregistres(), isNull);
     });
 
     testWidgets('Ma page : modules par défaut et ajout du Direct (une seule fois)', (tester) async {
@@ -327,17 +320,12 @@ void main() {
       );
     }
 
-    testWidgets('gérant d\'une radio : pas d\'envoi à tout le monde', (tester) async {
+    testWidgets('« toutes les radios » : chaque radio doit autoriser', (tester) async {
       await ouvrir(tester, _gerant);
-      expect(find.text('Envoyer à tous les utilisateurs'), findsNothing);
-    });
-
-    testWidgets('gérant national : peut écrire à tout le monde', (tester) async {
-      await ouvrir(tester, const GerantConnecte(slug: 'radio-campus-france', utilisateur: 'n', motDePasse: 'm'));
       expect(find.text('Seulement les auditeurs de Radio Test.'), findsOneWidget);
       await tester.tap(find.byType(Switch));
       await tester.pump();
-      expect(find.text('Toutes les radios (Radio Campus France).'), findsOneWidget);
+      expect(find.textContaining('chaque autre radio choisit'), findsOneWidget);
     });
 
     testWidgets('titre ou texte vide : refusé', (tester) async {

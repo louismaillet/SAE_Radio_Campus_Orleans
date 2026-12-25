@@ -35,7 +35,7 @@ class _ModuleReplaysState extends State<ModuleReplays> {
 
     return ChargementModule<List<RadioContent>>(
       titre: 'Derniers replays',
-      sousTitre: shows.length > 1 ? 'Touchez une émission pour filtrer ses podcasts' : null,
+      sousTitre: shows.length > 1 ? 'Touche une émission pour filtrer ses podcasts' : null,
       rafraichissement: widget.rafraichissement,
       charger: () => RadioRepository.getPodcastsRadio(details.showSlugs),
       builder: (context, podcasts) {

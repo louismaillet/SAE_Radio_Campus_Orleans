@@ -4,6 +4,30 @@
 
 Date : 3 décembre 2026 · Branche : `tests` · Commande : `flutter test`
 
+## Mise à jour du 25 décembre 2026 : notifications entre radios et corrections
+
+**203 tests, tous verts**, en comptant ceux de la mise à jour du 24 décembre (plus bas). La suite de ce document décrit l'état du 3 décembre ; voici ce qui a changé.
+
+Nouveaux fichiers :
+- `test/admin_connexion_test.dart` : ouverture de l'espace gérant, retour, erreurs de connexion, déconnexion.
+- `test/notifications_recues_test.dart` : liste des notifications reçues, autoriser, refuser, erreurs du serveur, envoi à toutes les radios (faux serveur Supabase).
+- `test/player_controller_test.dart` : complété (fermeture pendant le chargement, reprise sans réseau, logo illisible).
+
+Points du rapport traités : 1 (date des podcasts), 4 (le lecteur est maintenant testable) et 8 (« Réessayer » en mode debug).
+
+Autres bugs corrigés, chacun avec son test sauf mention contraire :
+- Changer de radio ou fermer le lecteur pendant le chargement pouvait afficher une erreur, ou laisser le son démarrer.
+- Reprendre un podcast sans réseau provoquait une erreur non gérée.
+- La notification du lecteur n'affichait pas la durée du podcast.
+- Ouvrir une radio depuis Explorer plantait en debug si la radio par défaut était visible dans les deux onglets.
+- Explorer ne trouvait pas « Orléans » en tapant « orleans ».
+- La carte Infos annonçait « Pas de flux direct » alors que le gérant en avait ajouté un.
+- Une adresse de site sans `https://` était acceptée.
+- Un logo illisible affichait une erreur ; deux logos PNG de même taille pouvaient donner la même couleur.
+- Le tableau de bord affichait « 0 podcast » quand le chargement échouait (sans test).
+
+Changement voulu : toutes les radios peuvent proposer une notification aux autres.
+
 ## Résultat
 
 | | Tests | Résultat |

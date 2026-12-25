@@ -136,7 +136,7 @@ void main() {
       await _explorer(tester);
       await tester.tap(find.text('Radio Campus Tours'));
       await attendre(tester, 2);
-      expect(find.textContaining('En faire votre radio par défaut ?'), findsOneWidget);
+      expect(find.textContaining('En faire ta radio par défaut ?'), findsOneWidget);
       await tester.tap(find.text('Radio par défaut'));
       await attendre(tester, 2);
       expect(RadioChoisie.courante.value, 'radio-tours');

@@ -282,7 +282,7 @@ class _FeuilleRadioParDefaut extends StatelessWidget {
             Text(radio.name, textAlign: TextAlign.center, style: textes.titleLarge),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'En faire votre radio par défaut ?\nElle s\'ouvrira directement au prochain lancement.',
+              'En faire ta radio par défaut ?\nElle s\'ouvrira directement au prochain lancement.',
               textAlign: TextAlign.center,
               style: textes.bodyMedium!.copyWith(color: scheme.onSurfaceVariant),
             ),

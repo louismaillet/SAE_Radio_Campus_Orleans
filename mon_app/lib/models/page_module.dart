@@ -7,7 +7,8 @@ enum ModuleType {
   replays('Derniers replays', Icons.replay_rounded),
   articlesTags('Articles par tags', Icons.sell_rounded),
   emissionVedette('Émission à la une', Icons.mic_rounded),
-  direct('Direct', Icons.sensors_rounded);
+  direct('Direct', Icons.sensors_rounded),
+  personnalise('Module personnalisé', Icons.dashboard_customize_rounded);
 
   const ModuleType(this.nom, this.icone);
 
@@ -23,6 +24,7 @@ enum ModuleType {
 //   articlesTags    {tags: [slug], nombre, titre?}
 //   emissionVedette {emission: slug, nombre}
 //   direct          {}
+//   personnalise    {titre, icone, style: 'simple' | 'carte' | 'colore', blocs: [...]} (voir bloc.dart)
 class PageModule {
   const PageModule({required this.type, this.reglages = const {}});
 
@@ -38,6 +40,7 @@ class PageModule {
       ModuleType.articlesTags => <String, dynamic>{'tags': <String>[], 'nombre': 5},
       ModuleType.emissionVedette => <String, dynamic>{'nombre': 5},
       ModuleType.direct => <String, dynamic>{},
+      ModuleType.personnalise => <String, dynamic>{'style': 'carte', 'blocs': <Map<String, dynamic>>[]},
     };
     return PageModule(type: type, reglages: reglages);
   }

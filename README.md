@@ -35,11 +35,13 @@ flutter run                             # choisit l'appareil lancé
 
 Aucune configuration supplémentaire : l'API Radio Campus et Supabase sont déjà branchés dans le code.
 
+Pour une **nouvelle base de données**, exécuter dans l'ordre les scripts de `mon_app/supabase/` : `gerants.sql`, `comptes_radios.sql`, `notifications.sql`, puis `reglages.sql` (réglages et modules des pages radio, sans lequel l'espace gérant ne s'ouvre pas).
+
 ## Lancer les tests
 
 ```bash
 cd mon_app
-flutter test                              # toute la suite : 189 tests, environ 2 min
+flutter test                              # toute la suite : 209 tests, environ 2 min
 flutter test test/logique_test.dart       # un seul fichier
 flutter test --plain-name "recherche"     # les tests dont le nom contient « recherche »
 ```

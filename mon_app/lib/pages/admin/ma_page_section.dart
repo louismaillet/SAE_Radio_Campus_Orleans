@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../../layout/responsive.dart';
+import '../../models/bloc.dart';
 import '../../models/campus_radio.dart';
 import '../../models/page_module.dart';
+import '../../models/radio_settings.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/radio_palette.dart';
 import '../../widgets/cards.dart';
 import '../../widgets/modules/modules.dart';
 import '../../widgets/smooth_dialog.dart';
 import 'admin_page.dart';
+import 'editeur_module.dart';
 
 // Le module Direct ne peut être placé qu'une fois ; les autres autant de fois qu'on veut.
 bool peutAjouter(ModuleType type, List<PageModule> modules) {
   return type != ModuleType.direct || !modules.any((m) => m.type == ModuleType.direct);
 }
 
-// Déplace un module, avec les indices donnés par ReorderableListView.onReorder.
-List<PageModule> deplacer(List<PageModule> modules, int ancien, int nouveau) {
+// Déplace un module (ou un bloc), avec les indices donnés par ReorderableListView.onReorder.
+List<T> deplacer<T>(List<T> modules, int ancien, int nouveau) {
   final liste = [...modules];
   final module = liste.removeAt(ancien);
   liste.insert(nouveau > ancien ? nouveau - 1 : nouveau, module);
@@ -53,7 +57,14 @@ String resumeModule(PageModule module, RadioDetails details) {
     ModuleType.emissionVedette =>
       '${titreEmission(r['emission'] as String)} · ${nombreDe(module, 5)} épisodes',
     ModuleType.direct => 'Bouton « Écouter en direct »',
+    ModuleType.personnalise => '${blocsDe(module).where(blocBienRegle).length} bloc(s)',
   };
+}
+
+// Nom d'un module dans la liste : son titre s'il est personnalisé.
+String nomModule(PageModule module) {
+  final titre = module.type == ModuleType.personnalise ? texteDe(module.reglages, 'titre') : '';
+  return titre.isEmpty ? module.type.nom : titre;
 }
 
 // Section « Ma page » : modules de la page version appli, dans l'ordre d'affichage.
@@ -62,6 +73,8 @@ class MaPageSection extends StatelessWidget {
     required this.radio,
     required this.details,
     required this.brouillon,
+    required this.reglages,
+    required this.apercuFuture,
     required this.onChanged,
     super.key,
   });
@@ -69,15 +82,41 @@ class MaPageSection extends StatelessWidget {
   final CampusRadio radio;
   final Future<RadioDetails> details;
   final AdminDraft brouillon;
+  final RadioSettings reglages; // réglages en cours, pour l'aperçu d'un module personnalisé
+  final Future<RadioPalette>? apercuFuture;
   final ValueChanged<AdminDraft> onChanged;
 
   List<PageModule> get _modules => brouillon.modules ?? modulesParDefaut();
 
   void _changer(List<PageModule> modules) => onChanged(brouillon.copyWith(modules: () => modules));
 
+  // Ouvre l'éditeur d'un module personnalisé (null si le gérant quitte sans valider).
+  Future<PageModule?> _editer(BuildContext context, RadioDetails details, PageModule module) {
+    return Navigator.of(context).push<PageModule>(
+      MaterialPageRoute<PageModule>(
+        builder: (context) => EditeurModule(
+          module: module,
+          radio: radio,
+          details: details,
+          reglages: reglages,
+          apercuFuture: apercuFuture,
+        ),
+      ),
+    );
+  }
+
   Future<void> _regler(BuildContext context, RadioDetails details, int index) async {
     final module = _modules[index];
     if (module.type == ModuleType.direct) {
+      return;
+    }
+    if (module.type == ModuleType.personnalise) {
+      final modifie = await _editer(context, details, module);
+      if (modifie != null) {
+        final modules = [..._modules];
+        modules[index] = modifie;
+        _changer(modules);
+      }
       return;
     }
     final reglages = await showSmoothDialog<Map<String, dynamic>>(
@@ -95,6 +134,7 @@ class MaPageSection extends StatelessWidget {
     final type = await showModalBottomSheet<ModuleType>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -115,6 +155,13 @@ class MaPageSection extends StatelessWidget {
       return;
     }
     var module = PageModule.nouveau(type);
+    if (type == ModuleType.personnalise) {
+      final cree = await _editer(context, details, module);
+      if (cree != null) {
+        _changer([..._modules, cree]);
+      }
+      return;
+    }
     // Les modules à régler ouvrent leurs réglages avant d'être ajoutés.
     // Annuler ajoute quand même le module, signalé « Non réglé » dans la liste.
     if (!moduleBienRegle(module)) {
@@ -217,8 +264,8 @@ class MaPageSection extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
                   onTap: () => _regler(context, details, i),
-                  leading: Icon(module.type.icone, color: scheme.primary),
-                  title: Text(module.type.nom),
+                  leading: Icon(iconesModule[module.reglages['icone']] ?? module.type.icone, color: scheme.primary),
+                  title: Text(nomModule(module), maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(
                     masque ? '${resumeModule(module, details)} · non affiché' : resumeModule(module, details),
                     maxLines: 2,
@@ -331,7 +378,7 @@ class _DialogueReglagesState extends State<_DialogueReglages> {
                 ModuleType.replays => _champsReplays(),
                 ModuleType.articlesTags => _champsTags(),
                 ModuleType.emissionVedette => _champsEmission(),
-                ModuleType.actualites || ModuleType.direct => <Widget>[],
+                ModuleType.actualites || ModuleType.direct || ModuleType.personnalise => <Widget>[],
               },
               if (_type != ModuleType.aLaUne && _type != ModuleType.direct) _champNombre(),
             ],

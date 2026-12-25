@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../layout/responsive.dart';
+import '../../models/bloc.dart';
 import '../../models/campus_radio.dart';
 import '../../models/page_module.dart';
 import '../../models/radio_settings.dart';
@@ -13,6 +14,7 @@ import 'module_actualites.dart';
 import 'module_articles_tags.dart';
 import 'module_direct.dart';
 import 'module_emission_vedette.dart';
+import 'module_personnalise.dart';
 import 'module_replays.dart';
 
 // Le module a-t-il tous ses réglages ? (sans vérifier que l'API connaît encore l'élément)
@@ -23,6 +25,7 @@ bool moduleBienRegle(PageModule module) {
       ['emission', 'episode', 'article'].contains(r['genre']) && r['slug'] is String && (r['slug'] as String).isNotEmpty,
     ModuleType.articlesTags => listeDe(module, 'tags').isNotEmpty,
     ModuleType.emissionVedette => r['emission'] is String && (r['emission'] as String).isNotEmpty,
+    ModuleType.personnalise => personnaliseBienRegle(module),
     ModuleType.actualites || ModuleType.replays || ModuleType.direct => true,
   };
 }
@@ -99,6 +102,7 @@ class ModuleSliver extends StatelessWidget {
       ModuleType.articlesTags => ModuleArticlesTags(contexte: contexte, rafraichissement: rafraichissement),
       ModuleType.emissionVedette => ModuleEmissionVedette(contexte: contexte, rafraichissement: rafraichissement),
       ModuleType.direct => ModuleDirect(contexte: contexte),
+      ModuleType.personnalise => ModulePersonnalise(contexte: contexte, rafraichissement: rafraichissement),
     };
     return SliverContent(sliver: SliverToBoxAdapter(child: contenu));
   }
@@ -114,6 +118,7 @@ class ChargementModule<T> extends StatefulWidget {
     required this.rafraichissement,
     this.sousTitre,
     this.hauteurSquelette = 86,
+    this.marge = AppSpacing.xl,
     super.key,
   });
 
@@ -125,6 +130,7 @@ class ChargementModule<T> extends StatefulWidget {
   final Widget? Function(BuildContext context, T donnees) builder;
   final int rafraichissement;
   final double hauteurSquelette;
+  final double marge; // espace au-dessus
 
   @override
   State<ChargementModule<T>> createState() => _ChargementModuleState<T>();
@@ -164,7 +170,7 @@ class _ChargementModuleState<T> extends State<ChargementModule<T>> {
           }
           corps = contenu;
         }
-        return SectionModule(titre: widget.titre, sousTitre: widget.sousTitre, child: corps);
+        return SectionModule(titre: widget.titre, sousTitre: widget.sousTitre, marge: widget.marge, child: corps);
       },
     );
   }
@@ -172,16 +178,17 @@ class _ChargementModuleState<T> extends State<ChargementModule<T>> {
 
 // Espacement au-dessus du module et titre de section.
 class SectionModule extends StatelessWidget {
-  const SectionModule({required this.titre, required this.child, this.sousTitre, super.key});
+  const SectionModule({required this.titre, required this.child, this.sousTitre, this.marge = AppSpacing.xl, super.key});
 
   final String? titre;
   final String? sousTitre;
+  final double marge;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xl),
+      padding: EdgeInsets.only(top: marge),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

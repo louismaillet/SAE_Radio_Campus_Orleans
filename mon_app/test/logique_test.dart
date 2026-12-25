@@ -111,6 +111,7 @@ void main() {
         ModuleType.articlesTags: false,
         ModuleType.emissionVedette: false,
         ModuleType.direct: true,
+        ModuleType.personnalise: false,
       });
     });
 

@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 import '../../models/campus_radio.dart';
 import '../../models/page_module.dart';
 import '../../models/radio_settings.dart';
+import '../../services/serveur_reglages.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/radio_palette.dart';
+import '../../widgets/cards.dart';
 import '../../widgets/images.dart';
 import '../../widgets/notification_form.dart';
+import '../../widgets/smooth_dialog.dart';
 import '../login_page.dart';
 import '../radio_details_page.dart';
 import 'admin_sections.dart';
@@ -126,6 +129,8 @@ class _AdminShellState extends State<AdminShell> {
 
   // Réglages tels qu'enregistrés, et ceux en cours de modification.
   RadioSettings? _enregistres;
+  bool _chargementRate = false;
+  bool _envoiEnCours = false;
   late AdminDraft _brouillon;
   final TextEditingController _siteController = TextEditingController();
 
@@ -150,7 +155,15 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   Future<void> _chargerReglages() async {
-    final reglages = await RadioSettingsRepository.load(widget.radio);
+    final RadioSettings reglages;
+    try {
+      reglages = await RadioSettingsRepository.loadPourModifier(widget.radio);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _chargementRate = true);
+      }
+      return;
+    }
     if (!mounted) {
       return;
     }
@@ -160,6 +173,11 @@ class _AdminShellState extends State<AdminShell> {
       _siteController.text = reglages.siteUrl ?? '';
     });
     _majApercu();
+  }
+
+  void _reessayer() {
+    setState(() => _chargementRate = false);
+    _chargerReglages();
   }
 
   RadioSettings _reglagesEnCours() {
@@ -186,12 +204,16 @@ class _AdminShellState extends State<AdminShell> {
         !identical(avant.logo, _brouillon.logo) ||
         avant.couleur != _brouillon.couleur ||
         avant.streamUrl != _brouillon.streamUrl ||
-        _texteModules(avant.modules) != _texteModules(_brouillon.modules);
+        !_memesModules(avant.modules, _brouillon.modules);
   }
 
-  // Pour comparer deux listes de modules (null = page par défaut).
-  static String? _texteModules(List<PageModule>? modules) =>
-      modules == null ? null : jsonEncode([for (final m in modules) m.toJson()]);
+  // Compare deux listes de modules (null = page par défaut).
+  static bool _memesModules(List<PageModule>? a, List<PageModule>? b) {
+    if (identical(a, b)) {
+      return true; // cas courant : évite de comparer le texte des images
+    }
+    return a != null && b != null && jsonEncode(a) == jsonEncode(b);
+  }
 
   // Une section a changé un réglage : on met à jour le brouillon et l'aperçu.
   void _modifier(AdminDraft brouillon) {
@@ -233,10 +255,25 @@ class _AdminShellState extends State<AdminShell> {
       _message('Adresse du site invalide (elle doit commencer par https://).');
       return;
     }
-    await RadioSettingsRepository.save(reglages);
+    setState(() => _envoiEnCours = true);
+    String message = 'Réglages enregistrés.';
+    bool enregistre = false;
+    try {
+      await RadioSettingsRepository.publier(reglages, widget.gerant.utilisateur, widget.gerant.motDePasse);
+      enregistre = true;
+    } on ServeurException catch (erreur) {
+      message = erreur.message;
+    } catch (_) {
+      message = 'Enregistrement impossible, vérifie ta connexion internet.';
+    }
     if (mounted) {
-      setState(() => _enregistres = reglages);
-      _message('Réglages enregistrés.');
+      setState(() {
+        _envoiEnCours = false;
+        if (enregistre) {
+          _enregistres = reglages;
+        }
+      });
+      _message(message);
     }
   }
 
@@ -249,18 +286,7 @@ class _AdminShellState extends State<AdminShell> {
     if (!_modifie) {
       return true;
     }
-    final quitter = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Modifications non enregistrées'),
-        content: const Text('Si tu quittes maintenant, tes modifications seront perdues.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Quitter')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Rester')),
-        ],
-      ),
-    );
-    return quitter == true;
+    return confirmerAbandon(context);
   }
 
   Future<void> _deconnexion() async {
@@ -271,6 +297,14 @@ class _AdminShellState extends State<AdminShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (_chargementRate) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Espace gérant')),
+        body: Center(
+          child: EmptyState(message: 'Impossible de charger tes réglages en ligne.', onRetry: _reessayer),
+        ),
+      );
+    }
     if (_enregistres == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -331,7 +365,7 @@ class _AdminShellState extends State<AdminShell> {
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutBack,
           child: FloatingActionButton.extended(
-            onPressed: _modifie ? _enregistrer : null,
+            onPressed: _modifie && !_envoiEnCours ? _enregistrer : null,
             icon: const Icon(Icons.save_rounded),
             label: const Text('Enregistrer'),
           ),
@@ -377,6 +411,8 @@ class _AdminShellState extends State<AdminShell> {
         radio: widget.radio,
         details: _detailsFuture,
         brouillon: _brouillon,
+        reglages: _reglagesEnCours(),
+        apercuFuture: _apercuFuture,
         onChanged: _modifier,
       ),
       AdminSection.flux => StreamSection(radio: widget.radio, brouillon: _brouillon, onChanged: _modifier),

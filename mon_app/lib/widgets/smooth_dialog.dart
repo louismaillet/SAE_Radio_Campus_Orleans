@@ -23,3 +23,19 @@ Future<T?> showSmoothDialog<T>({required BuildContext context, required WidgetBu
     },
   );
 }
+
+// Quitter avec des modifications non enregistrées : renvoie true si le gérant confirme.
+Future<bool> confirmerAbandon(BuildContext context) async {
+  final quitter = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Modifications non enregistrées'),
+      content: const Text('Si tu quittes maintenant, tes modifications seront perdues.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Quitter')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Rester')),
+      ],
+    ),
+  );
+  return quitter == true;
+}

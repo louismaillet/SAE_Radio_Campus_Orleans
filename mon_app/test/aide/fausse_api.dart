@@ -13,6 +13,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 // Faux serveur de l'API Radio Campus : chemin -> JSON. Les requêtes reçues sont dans [appels].
 // Un chemin absent répond 404 (texte), ce qui fait échouer le décodage comme une vraie panne.
 class FausseApi {
+  // Serveur des réglages : par défaut, aucun gérant n'a rien enregistré et il accepte tout.
+  static const Map<String, String> _serveurVide = {
+    '/rest/v1/rpc/lire_reglages': 'null',
+    '/rest/v1/rpc/lire_tous_reglages': '{}',
+    '/rest/v1/rpc/enregistrer_reglages': 'true',
+  };
+
   FausseApi([Map<String, Object>? reponses]) : reponses = reponses ?? {};
 
   final Map<String, Object> reponses;
@@ -21,6 +28,9 @@ class FausseApi {
   MockClient get client => MockClient((requete) async {
     appels.add(requete);
     final corps = reponses[requete.url.path];
+    if (corps == null && _serveurVide.containsKey(requete.url.path)) {
+      return http.Response(_serveurVide[requete.url.path]!, 200);
+    }
     if (corps == null) {
       return http.Response('introuvable', 404);
     }

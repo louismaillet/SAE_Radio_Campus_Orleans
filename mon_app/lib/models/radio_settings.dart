@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/serveur_reglages.dart';
 import 'campus_radio.dart';
 import 'page_module.dart';
 
@@ -111,8 +112,8 @@ class RadioSettings {
 }
 
 // Lecture et enregistrement des réglages.
-// Pour l'instant ils sont gardés sur l'appareil (shared_preferences) :
-// quand la base de données sera prête, il suffira de changer cette classe.
+// Ils sont sur le serveur, pour que tous les appareils voient la même page.
+// Une copie est gardée sur l'appareil (shared_preferences), utilisée hors ligne.
 class RadioSettingsRepository {
   // Change à chaque enregistrement : les pages déjà ouvertes rechargent les réglages.
   static final ValueNotifier<int> modifications = ValueNotifier(0);
@@ -120,7 +121,28 @@ class RadioSettingsRepository {
   // Chaque radio a sa clé : "reglages_<slug>".
   static String _cle(String radioId) => 'reglages_$radioId';
 
+  // Pour les auditeurs : les réglages en ligne, sinon la copie de l'appareil. N'échoue jamais.
   static Future<RadioSettings> load(CampusRadio radio) async {
+    try {
+      return await loadPourModifier(radio);
+    } catch (_) {
+      return _surAppareil(radio);
+    }
+  }
+
+  // Pour l'espace gérant : échoue si le serveur ne répond pas. Avec une vieille copie,
+  // le gérant pourrait écraser sa page en l'enregistrant.
+  static Future<RadioSettings> loadPourModifier(CampusRadio radio) async {
+    final json = await ServeurReglages.lire(radio.id);
+    if (json == null) {
+      return _surAppareil(radio); // jamais enregistrés en ligne
+    }
+    final reglages = RadioSettings.fromJson(json);
+    await _garder(reglages);
+    return reglages;
+  }
+
+  static Future<RadioSettings> _surAppareil(CampusRadio radio) async {
     final prefs = await SharedPreferences.getInstance();
     final texte = prefs.getString(_cle(radio.id));
     if (texte == null) {
@@ -129,13 +151,25 @@ class RadioSettingsRepository {
     return RadioSettings.fromJson(jsonDecode(texte) as Map<String, dynamic>);
   }
 
-  static Future<void> save(RadioSettings reglages) async {
+  static Future<void> _garder(RadioSettings reglages) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_cle(reglages.radioId), jsonEncode(reglages.toJson()));
+  }
+
+  // Enregistre en ligne, pour tout le monde. Échoue si le serveur refuse ou ne répond pas.
+  static Future<void> publier(RadioSettings reglages, String utilisateur, String motDePasse) async {
+    await ServeurReglages.enregistrer(reglages.toJson(), utilisateur, motDePasse);
+    await save(reglages);
+  }
+
+  // Enregistre sur l'appareil seulement, et prévient les pages ouvertes.
+  static Future<void> save(RadioSettings reglages) async {
+    await _garder(reglages);
     modifications.value++;
   }
 
-  // Réglages enregistrés par les gérants (slug -> réglages), pour la liste des radios.
+  // Réglages de toutes les radios (slug -> réglages), pour la liste.
+  // Ceux qui viennent du serveur n'ont pas leurs modules : ne pas les enregistrer.
   static Future<Map<String, RadioSettings>> loadTous() async {
     final prefs = await SharedPreferences.getInstance();
     final tous = <String, RadioSettings>{};
@@ -145,6 +179,14 @@ class RadioSettingsRepository {
         final reglages = RadioSettings.fromJson(json);
         tous[reglages.radioId] = reglages;
       }
+    }
+    try {
+      final enLigne = await ServeurReglages.lireTous();
+      for (final slug in enLigne.keys) {
+        tous[slug] = RadioSettings.fromJson(enLigne[slug] as Map<String, dynamic>);
+      }
+    } catch (_) {
+      // Hors ligne : on garde les copies de l'appareil.
     }
     return tous;
   }

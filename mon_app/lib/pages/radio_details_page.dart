@@ -70,10 +70,13 @@ class _RadioDetailsPageState extends State<RadioDetailsPage> {
   }
 
   Future<_Donnees> _charger() async {
+    // Les deux requêtes partent en même temps (load n'échoue jamais).
+    final futurDetails = RadioRepository.getDetails(widget.radio.id);
+    futurDetails.ignore(); // son erreur est traitée plus bas
     final reglages = await RadioSettingsRepository.load(widget.radio);
     RadioDetails? details;
     try {
-      details = await RadioRepository.getDetails(widget.radio.id);
+      details = await futurDetails;
     } catch (_) {
       // En mode site, le détail ne sert qu'aux couleurs : on peut s'en passer.
       if (!_ouvreLeSite(reglages)) {

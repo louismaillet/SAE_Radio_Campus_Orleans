@@ -4,6 +4,11 @@
 -- Radio (slug) qui a envoyé la notification. Vide pour les anciennes : elles ne sont pas proposées.
 alter table public.notifications add column if not exists radio_auteur text;
 
+-- Dans la première version de la table, "auteur" était un identifiant Supabase Auth (uuid).
+-- C'est maintenant le nom du gérant : sans ce changement, tout envoi échoue (erreur 500).
+alter table public.notifications drop constraint if exists notifications_auteur_fkey;
+alter table public.notifications alter column auteur type text using auteur::text;
+
 -- Une seule réponse par radio et par notification (clé primaire) : impossible d'envoyer deux fois.
 create table if not exists public.decisions_notifications (
   notification_id bigint not null references public.notifications (id) on delete cascade,

@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/campus_radio.dart';
 import '../pages/login_page.dart';
+import '../services/notifications_gerant.dart';
 
-// Radio du gérant national (Radio Campus France) : il peut écrire à tout le monde.
-const String _radioNationale = 'radio-campus-france';
-
-// Formulaire de la page admin pour envoyer une notification push :
-// - aux utilisateurs qui ont cette radio par défaut ;
-// - ou à tout le monde, si le gérant est celui de Radio Campus France.
-// Le gérant s'est déjà connecté (LoginPage). La fonction Supabase envoyer-notification
-// revérifie son nom et son mot de passe : le serveur ne fait pas confiance à l'app.
+// Formulaire de l'espace gérant pour envoyer une notification push :
+// - aux auditeurs qui ont cette radio par défaut ;
+// - ou à toutes les radios : chacune choisit ensuite, dans « Reçues », de l'envoyer ou non à ses auditeurs.
 class NotificationForm extends StatefulWidget {
   const NotificationForm({required this.radio, required this.gerant, super.key});
   final CampusRadio radio;
@@ -27,8 +22,6 @@ class _NotificationFormState extends State<NotificationForm> {
 
   bool _pourTous = false;
   bool _envoiEnCours = false;
-
-  bool get _estNational => widget.gerant.slug == _radioNationale;
 
   @override
   void dispose() {
@@ -48,7 +41,7 @@ class _NotificationFormState extends State<NotificationForm> {
       _message('Écris un titre et un texte.');
       return;
     }
-    // "national" = tout le monde, sinon les auditeurs de cette radio.
+    // "national" = proposée à toutes les radios, sinon les auditeurs de cette radio.
     String radioId = widget.radio.id;
     if (_pourTous) {
       radioId = 'national';
@@ -56,34 +49,26 @@ class _NotificationFormState extends State<NotificationForm> {
     setState(() {
       _envoiEnCours = true;
     });
+    String message;
+    bool envoyee = false;
     try {
-      await Supabase.instance.client.functions.invoke(
-        'envoyer-notification',
-        body: {
-          'radioId': radioId,
-          'titre': titre,
-          'texte': texte,
-          'utilisateur': widget.gerant.utilisateur,
-          'motDePasse': widget.gerant.motDePasse,
-        },
-      );
-      if (!mounted) return; // le gérant a changé de section pendant l'envoi
-      _titreController.clear();
-      _texteController.clear();
-      _message('Notification envoyée.');
-    } on FunctionException catch (erreur) {
-      // Le serveur renvoie { "erreur": "..." } quand il refuse.
-      String raison = 'erreur ${erreur.status}';
-      final details = erreur.details;
-      if (details is Map && details['erreur'] != null) {
-        raison = details['erreur'] as String;
-      }
-      if (mounted) _message('Envoi refusé : $raison');
+      await demanderAuServeur(widget.gerant, {'radioId': radioId, 'titre': titre, 'texte': texte});
+      envoyee = true;
+      message = _pourTous
+          ? 'Envoyée à tes auditeurs et proposée aux autres radios.'
+          : 'Notification envoyée.';
+    } on RefusServeur catch (refus) {
+      message = 'Envoi refusé : ${refus.raison}';
     } catch (_) {
-      // Sans ça, une coupure réseau laissait le bouton "Envoyer" grisé pour toujours.
-      if (mounted) _message('Envoi impossible, vérifie ta connexion internet.');
+      message = 'Envoi impossible, vérifie ta connexion internet.';
     }
+    // Le gérant a pu changer de section pendant l'envoi.
     if (mounted) {
+      if (envoyee) {
+        _titreController.clear();
+        _texteController.clear();
+      }
+      _message(message);
       setState(() {
         _envoiEnCours = false;
       });
@@ -95,26 +80,23 @@ class _NotificationFormState extends State<NotificationForm> {
     final widgets = <Widget>[
       Text('Envoyer une notification', style: Theme.of(context).textTheme.titleMedium),
     ];
-    // Seul le gérant national peut écrire à tous les utilisateurs.
-    if (_estNational) {
-      widgets.add(
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Envoyer à tous les utilisateurs'),
-          subtitle: Text(
-            _pourTous
-                ? 'Toutes les radios (Radio Campus France).'
-                : 'Seulement les auditeurs de ${widget.radio.name}.',
-          ),
-          value: _pourTous,
-          onChanged: (valeur) {
-            setState(() {
-              _pourTous = valeur;
-            });
-          },
+    widgets.add(
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Envoyer à toutes les radios'),
+        subtitle: Text(
+          _pourTous
+              ? 'Tes auditeurs la reçoivent, et chaque autre radio choisit de l\'envoyer ou non aux siens.'
+              : 'Seulement les auditeurs de ${widget.radio.name}.',
         ),
-      );
-    }
+        value: _pourTous,
+        onChanged: (valeur) {
+          setState(() {
+            _pourTous = valeur;
+          });
+        },
+      ),
+    );
     widgets.add(
       TextField(
         controller: _titreController,
@@ -127,7 +109,7 @@ class _NotificationFormState extends State<NotificationForm> {
         controller: _texteController,
         maxLength: 500,
         maxLines: 4,
-        decoration: const InputDecoration(labelText: 'Message'),
+        decoration: const InputDecoration(labelText: 'Message', alignLabelWithHint: true),
       ),
     );
     widgets.add(

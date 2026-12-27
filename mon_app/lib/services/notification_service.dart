@@ -8,9 +8,8 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 
 // Réception des notifications push (Firebase Cloud Messaging).
-// Chaque téléphone s'abonne à deux "topics" :
-//   - "toutes" : notifications du gérant national (Radio Campus France) ;
-//   - "radio_<slug>" : notifications de sa radio par défaut.
+// Chaque téléphone s'abonne au "topic" de sa radio par défaut : "radio_<slug>".
+// Une notification proposée à toutes les radios n'y arrive que si cette radio l'a autorisée.
 // L'envoi est fait par la fonction Supabase "envoyer-notification".
 class NotificationService {
   // Les notifications ne marchent que sur Android, et seulement si Firebase est configuré.
@@ -29,18 +28,16 @@ class NotificationService {
     await Firebase.initializeApp(options: firebaseOptions);
   }
 
-  // À appeler après runApp : demande la permission et s'abonne aux notifications nationales.
+  // À appeler après runApp : demande la permission et écoute les notifications.
   static Future<void> demarrer() async {
     if (!actif) {
       return;
     }
     // App fermée ou en arrière-plan : Android affiche la notification tout seul.
     // App ouverte : on l'affiche nous-mêmes dans un bandeau.
-    // En premier : hors ligne, l'abonnement ci-dessous peut échouer.
     FirebaseMessaging.onMessage.listen(_afficherBandeau);
     // Android 13+ affiche une fenêtre « Autoriser les notifications ? ».
     await FirebaseMessaging.instance.requestPermission();
-    await FirebaseMessaging.instance.subscribeToTopic('toutes');
   }
 
   static void _afficherBandeau(RemoteMessage message) {

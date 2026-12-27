@@ -1,30 +1,18 @@
 # mon_app
 
-Application Flutter minimale « Radio Campus » pour Windows et mobile : sélection d'une radio, écoute du direct et affichage du site web (ou des podcasts/news si la radio n'a pas de site web). Les données viennent du fichier `assets/db.json`.
+Code Flutter de l'appli. Pour lancer, tester et mettre en service les notifications : voir le [README principal](../README.md).
 
-## Lancer l'application
+## Structure de `lib/`
 
-```bash
-cd mon_app
-flutter pub get
-flutter run -d windows
-```
-
-Sur Android :
-
-```bash
-cd mon_app
-flutter emulators --launch mon_app_pixel
-flutter run -d emulator-5554
-```
-
-## Structure minimale de `lib/`
-
-| Fichier | Rôle |
+| Fichier ou dossier | Rôle |
 | --- | --- |
-| `lib/main.dart` | Point d'entrée (`runApp`) |
-| `lib/app.dart` | `MaterialApp` et page d'accueil |
-| `lib/models/campus_radio.dart` | Modèles de données et classe `RadioRepository` |
-| `lib/pages/radio_list_page.dart` | Liste des radios avec `FutureBuilder` |
-| `lib/pages/radio_details_page.dart` | WebView du site (ou direct + podcasts/news) avec `FutureBuilder` |
-| `lib/widgets/live_player_tile.dart` | Contrôle de la lecture audio en direct |
+| `main.dart` | Démarre l'appli |
+| `app.dart` | `MaterialApp`, thème et mini-lecteur |
+| `models/` | Données de l'API (`RadioRepository`), modules et réglages d'une page |
+| `pages/` | Écrans de l'appli ; `pages/admin/` et `login_page.dart` pour l'espace gérant |
+| `widgets/` | Cartes, carte des villes, modules, formulaire et liste des notifications |
+| `player/` | Lecture audio : natif (Android, Windows) ou navigateur |
+| `services/` | Notifications, position, radio par défaut |
+| `theme/`, `villes/`, `layout/` | Couleurs, coordonnées des villes, marges |
+
+Le dossier `supabase/` contient les scripts SQL et les fonctions du serveur.

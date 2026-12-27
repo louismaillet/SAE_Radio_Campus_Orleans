@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart' show PlayerState;
 import 'package:flutter/material.dart';
@@ -7,12 +8,14 @@ import 'package:mon_app/player/lecteur.dart';
 import 'package:mon_app/player/player_controller.dart';
 import 'package:mon_app/player/player_notification.dart';
 import 'package:mon_app/widgets/bottom_player.dart';
+import 'package:mon_app/widgets/images.dart';
 
 import 'aide/fausse_api.dart';
 
 // Lecteur sans plugin : note les appels, et chaque lecture attend que le test la termine.
 class _FauxLecteur implements Lecteur {
   final appels = <String>[];
+  bool reseauCoupe = false;
   final lectures = <String, Completer<void>>{};
   final etat = StreamController<PlayerState>.broadcast();
   final duree = StreamController<Duration>.broadcast();
@@ -43,6 +46,9 @@ class _FauxLecteur implements Lecteur {
   @override
   Future<void> resume() async {
     appels.add('resume');
+    if (reseauCoupe) {
+      throw Exception('réseau coupé');
+    }
     etat.add(PlayerState.playing);
   }
 
@@ -150,6 +156,35 @@ void main() {
     await pumpEventQueue();
     await notification.play();
     expect(faux.appels, ['resume']);
+  });
+
+  test('fermer pendant le chargement : le son qui démarre après est coupé', () async {
+    final a = player.play(_piste('a'));
+    await player.close();
+    faux.appels.clear();
+    faux.lectures['a']!.complete();
+    await a;
+    expect(faux.appels, ['stop']);
+    expect(player.error, isNull);
+  });
+
+  test('reprise d\'un podcast sans réseau : message au lieu d\'un plantage', () async {
+    await lancer('a');
+    await player.toggle();
+    await pumpEventQueue();
+    faux.reseauCoupe = true;
+    await player.toggle();
+    expect(player.error, 'Lecture impossible pour le moment.');
+  });
+
+  testWidgets('logo envoyé illisible : icône à la place', (tester) async {
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MaterialApp(home: RadioLogo(bytes: Uint8List.fromList([1, 2, 3]))));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.radio_rounded), findsOneWidget);
   });
 
   group('mini-lecteur', () {

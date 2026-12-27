@@ -113,7 +113,12 @@ class PlayerController extends ChangeNotifier {
     if (track.isLive || _error != null || _termine) {
       await _lancer();
     } else {
-      await _player.resume();
+      try {
+        await _player.resume();
+      } catch (_) {
+        _error = _messageErreur;
+        notifyListeners();
+      }
     }
   }
 
@@ -133,6 +138,9 @@ class PlayerController extends ChangeNotifier {
     }
     // Un autre morceau a été lancé (ou le lecteur fermé) pendant le chargement.
     if (essai != _essai) {
+      if (_track == null) {
+        await _player.stop(); // fermé : le son a pu démarrer juste après
+      }
       return;
     }
     if (erreur != null) {

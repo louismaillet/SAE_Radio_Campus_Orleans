@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass.dart';
 
-// Page de connexion du gérant. Le serveur retrouve sa radio : la page se ferme avec un GerantConnecte (radio, nom, mot de passe).
 // Gérant connecté : sa radio, plus son nom et son mot de passe, que le serveur
 // revérifie quand il envoie une notification.
 class GerantConnecte {
@@ -19,8 +18,11 @@ class GerantConnecte {
   final String motDePasse;
 }
 
+// Page de connexion du gérant. Le serveur retrouve la radio du gérant, puis on appelle [onConnecte].
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({required this.onConnecte, super.key});
+
+  final Future<void> Function(GerantConnecte gerant) onConnecte;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -31,7 +33,7 @@ class _LoginPageState extends State<LoginPage> {
   final _utilisateurController = TextEditingController();
   final _motDePasseController = TextEditingController();
   bool _masquerMotDePasse = true;
-  bool _enCours = false; // évite deux connexions (la 2e fermerait aussi l'espace gérant)
+  bool _enCours = false; // bouton grisé pendant la connexion
 
   @override
   void dispose() {
@@ -49,6 +51,13 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
     setState(() => _enCours = true);
+    await _verifierIdentifiants();
+    if (mounted) {
+      setState(() => _enCours = false);
+    }
+  }
+
+  Future<void> _verifierIdentifiants() async {
     String? slug;
     try {
       // Le serveur vérifie utilisateur + mot de passe et renvoie la radio du gérant (null si faux).
@@ -66,7 +75,7 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
     if (mounted) {
-      Navigator.of(context).pop(
+      await widget.onConnecte(
         GerantConnecte(
           slug: slug,
           utilisateur: _utilisateurController.text.trim(),

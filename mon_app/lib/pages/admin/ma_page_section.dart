@@ -14,11 +14,11 @@ bool peutAjouter(ModuleType type, List<PageModule> modules) {
   return type != ModuleType.direct || !modules.any((m) => m.type == ModuleType.direct);
 }
 
-// Déplace un module, avec les indices donnés par ReorderableListView.onReorder.
+// Déplace un module, avec les indices donnés par ReorderableListView.onReorderItem.
 List<PageModule> deplacer(List<PageModule> modules, int ancien, int nouveau) {
   final liste = [...modules];
   final module = liste.removeAt(ancien);
-  liste.insert(nouveau > ancien ? nouveau - 1 : nouveau, module);
+  liste.insert(nouveau, module);
   return liste;
 }
 
@@ -198,7 +198,7 @@ class MaPageSection extends StatelessWidget {
             ),
           ),
           itemCount: modules.length,
-          onReorder: (ancien, nouveau) => _changer(deplacer(modules, ancien, nouveau)),
+          onReorderItem: (ancien, nouveau) => _changer(deplacer(modules, ancien, nouveau)),
           itemBuilder: (context, i) {
             final module = modules[i];
             // Mal réglé ou visant une émission qui n'est plus celle de la radio : masqué sur la page.

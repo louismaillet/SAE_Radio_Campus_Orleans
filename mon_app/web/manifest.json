@@ -1,11 +1,11 @@
 {
-    "name": "mon_app",
-    "short_name": "mon_app",
+    "name": "Radio Campus France",
+    "short_name": "Radio Campus",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Les radios du réseau Radio Campus, en direct et en podcast.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -9,13 +9,13 @@ import '../../models/radio_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/radio_palette.dart';
 import '../../widgets/images.dart';
-import '../../widgets/notification_form.dart';
 import '../login_page.dart';
 import '../radio_details_page.dart';
 import 'admin_sections.dart';
 import 'ma_page_section.dart';
+import 'notifications_section.dart';
 
-// Espace gérant : connexion à l'ouverture (le serveur retrouve la radio du gérant), puis tableau de bord.
+// Espace gérant : la page de connexion, puis le tableau de bord de la radio du gérant.
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key});
 
@@ -24,72 +24,47 @@ class AdminPage extends StatefulWidget {
 }
 
 class _AdminPageState extends State<AdminPage> {
-  // Radio gérée (null tant qu'il n'est pas connecté).
+  // null tant que le gérant n'est pas connecté.
   CampusRadio? _radio;
   GerantConnecte? _gerant;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _connexion());
-  }
 
   void _message(String texte) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
   }
 
-  Future<void> _connexion() async {
-    final gerant = await Navigator.of(
-      context,
-    ).push<GerantConnecte>(MaterialPageRoute<GerantConnecte>(builder: (context) => const LoginPage()));
-    if (!mounted) {
-      return;
-    }
-    if (gerant == null) {
-      Navigator.of(context).pop();
-      return;
-    }
-    final slug = gerant.slug;
-    final List<CampusRadio> radios;
+  // Identifiants acceptés par le serveur : on cherche la radio du gérant dans l'API.
+  Future<void> _connexion(GerantConnecte gerant) async {
+    List<CampusRadio> radios;
     try {
       radios = await RadioRepository.getRadios();
     } catch (_) {
       if (mounted) {
-        _message('Impossible de charger ta radio, vérifie ta connexion internet.');
-        Navigator.of(context).pop();
+        _message('Connexion impossible, vérifie ta connexion internet.');
       }
       return;
-    }
-    CampusRadio? radio;
-    for (final candidate in radios) {
-      if (candidate.id == slug) {
-        radio = candidate;
-      }
     }
     if (!mounted) {
       return;
     }
-    if (radio == null) {
-      _message('Radio introuvable : $slug');
-      Navigator.of(context).pop();
-      return;
+    for (final radio in radios) {
+      if (radio.id == gerant.slug) {
+        setState(() {
+          _gerant = gerant;
+          _radio = radio;
+        });
+        return;
+      }
     }
-    setState(() {
-      _gerant = gerant;
-      _radio = radio;
-    });
+    _message('Radio introuvable : ${gerant.slug}');
   }
 
   @override
   Widget build(BuildContext context) {
     final radio = _radio;
-    if (radio != null) {
-      return AdminShell(radio: radio, gerant: _gerant!, onLogout: () => Navigator.of(context).pop());
+    if (radio == null) {
+      return LoginPage(onConnecte: _connexion);
     }
-    return Scaffold(
-      appBar: AppBar(title: const Text('Espace gérant')),
-      body: const Center(child: CircularProgressIndicator()),
-    );
+    return AdminShell(radio: radio, gerant: _gerant!, onLogout: () => Navigator.of(context).pop());
   }
 }
 
@@ -233,7 +208,14 @@ class _AdminShellState extends State<AdminShell> {
       _message('Adresse du site invalide (elle doit commencer par https://).');
       return;
     }
-    await RadioSettingsRepository.save(reglages);
+    try {
+      await RadioSettingsRepository.save(reglages);
+    } catch (_) {
+      if (mounted) {
+        _message("Enregistrement impossible. Si tu as envoyé un logo, essaie avec une image plus légère.");
+      }
+      return;
+    }
     if (mounted) {
       setState(() => _enregistres = reglages);
       _message('Réglages enregistrés.');
@@ -338,10 +320,7 @@ class _AdminShellState extends State<AdminShell> {
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _section.index,
-          onDestinationSelected: (i) {
-            FocusScope.of(context).unfocus();
-            setState(() => _section = AdminSection.values[i]);
-          },
+          onDestinationSelected: _changerSection,
           destinations: [
             for (final section in AdminSection.values)
               NavigationDestination(
@@ -353,6 +332,11 @@ class _AdminShellState extends State<AdminShell> {
         ),
       ),
     );
+  }
+
+  void _changerSection(int index) {
+    FocusScope.of(context).unfocus();
+    setState(() => _section = AdminSection.values[index]);
   }
 
   Widget _contenu() {
@@ -380,10 +364,7 @@ class _AdminShellState extends State<AdminShell> {
         onChanged: _modifier,
       ),
       AdminSection.flux => StreamSection(radio: widget.radio, brouillon: _brouillon, onChanged: _modifier),
-      AdminSection.notifications => ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        children: [NotificationForm(radio: widget.radio, gerant: widget.gerant)],
-      ),
+      AdminSection.notifications => NotificationsSection(radio: widget.radio, gerant: widget.gerant),
     };
     // Changement de section en fondu.
     return AnimatedSwitcher(

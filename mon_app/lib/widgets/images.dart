@@ -19,7 +19,7 @@ class RadioLogo extends StatelessWidget {
     final icone = Icon(Icons.radio_rounded, size: size * 0.5, color: Colors.black38);
     Widget image = icone;
     if (bytes != null) {
-      image = Image.memory(bytes!, fit: BoxFit.contain);
+      image = Image.memory(bytes!, fit: BoxFit.contain, errorBuilder: (context, error, stackTrace) => icone);
     } else if (url != null) {
       image = Image.network(url!, fit: BoxFit.contain, webHtmlElementStrategy: WebHtmlElementStrategy.prefer, errorBuilder: (context, error, stackTrace) => icone);
     }

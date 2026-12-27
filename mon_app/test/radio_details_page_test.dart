@@ -136,6 +136,17 @@ void main() {
     expect(find.text('Pas de flux direct'), findsOneWidget);
   });
 
+  testWidgets('infos : le flux ajouté par le gérant compte comme un direct', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'reglages_radio-test': jsonEncode({'radioId': 'radio-test', 'afficherSite': false, 'streamUrl': 'https://perso/live'}),
+    });
+    final api = FausseApi(_api());
+    await _afficher(tester, api, radio: _sansFlux);
+    await _defiler(tester, api, find.text('Infos'));
+    expect(find.text('Disponible 24h/24'), findsOneWidget);
+    expect(find.text('Pas de flux direct'), findsNothing);
+  });
+
   testWidgets('module Direct placé par le gérant : un seul bouton, dans le module', (tester) async {
     final reglages = RadioSettings(
       radioId: 'radio-test',

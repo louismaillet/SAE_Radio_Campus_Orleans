@@ -248,7 +248,7 @@ class DashboardSection extends StatelessWidget {
                     titre: 'Écoutes',
                     valeur: '—',
                     couleur: scheme.secondary,
-                    note: 'Bientôt disponible',
+                    note: 'Bientôt',
                   ),
                 ],
               ),

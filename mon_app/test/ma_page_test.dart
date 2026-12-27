@@ -23,7 +23,7 @@ void main() {
   });
 
   test('deplacer vers le bas', () {
-    expect(deplacer([a, b, c], 0, 2), [b, a, c]);
+    expect(deplacer([a, b, c], 0, 1), [b, a, c]);
   });
 
   test('deplacer vers le haut', () {
